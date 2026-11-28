@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All user-facing text lives here, so the app can be translated later
+     by adding e.g. values-es/strings.xml. -->
+<resources>
+    <string name="app_name">DroidStation</string>
+</resources>

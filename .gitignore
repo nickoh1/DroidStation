@@ -1,0 +1,24 @@
+# --- Gradle build output (regenerated every build, never commit) ---
+.gradle/
+build/
+**/build/
+
+# --- Android Studio / IntelliJ settings (personal to each machine) ---
+.idea/
+*.iml
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# --- Machine-specific file that points to YOUR Android SDK location ---
+local.properties
+
+# --- Signing keys: NEVER commit these, they prove you own the app ---
+*.jks
+*.keystore
+keystore.properties
+
+# --- OS junk ---
+.DS_Store
+Thumbs.db

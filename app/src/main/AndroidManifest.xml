@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    AndroidManifest.xml = the app's "ID card" for the Android system.
+    It tells Android: the app's name and icon, which screens (Activities) exist,
+    which one opens first, and what permissions/hardware the app needs.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Touchscreen is NOT required: lets the app install on Android TV boxes
+         and handhelds that are used purely with a controller. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- We support gamepads, but don't require one (phones can use touch). -->
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.DroidStation">
+
+        <!--
+            MainActivity is our only screen container. With Compose we usually
+            have ONE Activity and swap screens inside it (single-activity architecture).
+            exported="true" is required because the system launcher starts it.
+            screenOrientation="sensorLandscape" = landscape like a console, either way up.
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation">
+            <intent-filter>
+                <!-- MAIN + LAUNCHER = "show an icon in the app drawer that opens this" -->
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

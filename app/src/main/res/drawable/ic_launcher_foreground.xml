@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    App icon foreground, drawn as a vector (scales to any size without blurring).
+    Adaptive icons are 108x108 units; only the middle ~66 units are guaranteed
+    visible because each phone maker crops icons into different shapes.
+    Design: an original rounded "D" with a play triangle inside - NOT any Sony symbol.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The "D" outline -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineJoin="round"
+        android:pathData="M38,34 L56,34 A20,20 0 0 1 56,74 L38,74 Z" />
+    <!-- The play triangle, in the app's accent blue -->
+    <path
+        android:fillColor="#3D7BFF"
+        android:pathData="M48,45 L64,54 L48,63 Z" />
+</vector>
