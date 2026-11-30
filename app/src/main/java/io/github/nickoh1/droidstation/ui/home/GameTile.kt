@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +65,9 @@ fun GameTile(
                 color = if (selected) TextPrimary else Color.Transparent,
                 shape = TileShape,
             )
+            // The home screen itself handles the controller and keeps focus,
+            // so a tile must never take focus. Tapping still works.
+            .focusProperties { canFocus = false }
             .clickable(onClick = onClick)
             .padding(8.dp),
         contentAlignment = Alignment.Center,

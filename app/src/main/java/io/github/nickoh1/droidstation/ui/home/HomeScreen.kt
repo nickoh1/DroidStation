@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -78,7 +88,39 @@ fun HomeScreen(
     var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
     val selectedGame = games.getOrNull(selectedIndex)
 
-    Box(modifier = modifier.fillMaxSize().background(DeepSpace)) {
+    // LazyListState remembers how far the row is scrolled. We start it at
+    // the selected game, so after a rotation the row isn't reset to the start.
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+
+    // A FocusRequester is a "handle" we attach to a composable so we can
+    // give it keyboard/controller focus from code.
+    val focusRequester = remember { FocusRequester() }
+
+    // Key events (D-pad, keyboard, controller buttons) only go to the
+    // composable that has focus, so grab focus as soon as the screen appears.
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    // Whenever the selection changes, slide the row so the selected game
+    // sits at the left edge, like a console dashboard. If the user holds a
+    // direction, each new selection cancels the previous slide and starts a new one.
+    LaunchedEffect(selectedIndex) { listState.animateScrollToItem(selectedIndex) }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(DeepSpace)
+            // The whole screen listens for controller input. onKeyEvent and
+            // focusRequester must come BEFORE focusable() in the chain so
+            // they apply to it.
+            .onKeyEvent { event ->
+                val newIndex = homeKeyToIndex(event, selectedIndex, games.size)
+                    ?: return@onKeyEvent false // not our key: let Android handle it (e.g. Back)
+                selectedIndex = newIndex
+                true // "consumed": nobody else should react to this key
+            }
+            .focusRequester(focusRequester)
+            .focusable(),
+    ) {
         HomeBackground(game = selectedGame)
 
         Column(
@@ -95,6 +137,7 @@ fun HomeScreen(
             Spacer(modifier = Modifier.weight(1f))
 
             LazyRow(
+                state = listState,
                 // Vertical padding leaves room for the selected tile to grow.
                 contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -117,6 +160,31 @@ fun HomeScreen(
             }
         }
     }
+}
+
+/**
+ * Works out where the selection moves for a key press, or returns null if
+ * the key isn't one the home screen uses.
+ *
+ * - D-pad left/right move one game. The left stick works too: Android turns
+ *   stick movement into D-pad key presses for us.
+ * - L1/R1 (shoulder buttons) jump to the first/last game.
+ *
+ * We react to KeyDown, not KeyUp. Holding a direction sends KeyDown again
+ * and again (key repeat), so holding scrolls through the row.
+ * At either end the selection stops instead of wrapping around, but we
+ * still consume the key so focus doesn't wander off.
+ */
+private fun homeKeyToIndex(event: KeyEvent, current: Int, count: Int): Int? {
+    if (event.type != KeyEventType.KeyDown || count == 0) return null
+    val target = when (event.key) {
+        Key.DirectionLeft -> current - 1
+        Key.DirectionRight -> current + 1
+        Key.ButtonL1 -> 0
+        Key.ButtonR1 -> count - 1
+        else -> return null
+    }
+    return target.coerceIn(0, count - 1)
 }
 
 /**

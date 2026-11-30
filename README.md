@@ -39,7 +39,7 @@ emulator app).
 
 - [x] Project setup and app theme
 - [x] Console-style home screen (sample data)
-- [ ] Controller / D-pad focus navigation
+- [x] Controller / D-pad focus navigation
 - [ ] ROM folder scanning + local database (Room)
 - [ ] Launching games in emulators
 - [ ] Metadata and artwork scraping
