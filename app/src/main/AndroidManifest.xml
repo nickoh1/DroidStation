@@ -12,7 +12,9 @@
     <!-- We support gamepads, but don't require one (phones can use touch). -->
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
+    <!-- android:name = our Application class, created once when the app starts. -->
     <application
+        android:name=".DroidStationApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"

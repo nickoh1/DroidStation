@@ -7,4 +7,8 @@
     <!-- Home screen -->
     <string name="home_tab_games">Games</string>
     <string name="home_profile">Player</string>
+    <string name="home_scanning">Scanning library…</string>
+    <string name="home_add_folder">Add ROM folder</string>
+    <string name="home_empty_title">Your library is empty</string>
+    <string name="home_add_folder_hint">Pick the folder with your games. Systems are found from file types and from folder names like psx, ps2, snes or gba, so keep games for each system in their own folder.</string>
 </resources>

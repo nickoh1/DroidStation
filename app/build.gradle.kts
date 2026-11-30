@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application) // "this module is an Android app"
     alias(libs.plugins.kotlin.android)      // "it's written in Kotlin"
     alias(libs.plugins.kotlin.compose)      // "it uses Jetpack Compose for UI"
+    alias(libs.plugins.ksp)                 // runs Room's code generator
 }
 
 android {
@@ -53,10 +54,27 @@ android {
     }
 }
 
+// Room writes a JSON description of the database for every version into
+// app/schemas. We commit those files: when the database changes later,
+// Room compares them to check (and auto-generate) migrations.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose) // lets an Activity show Compose UI
+
+    // ViewModels in Compose: viewModel() and collectAsStateWithLifecycle().
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    // Room database. "ksp" = the compiler plugin that reads our @Entity/@Dao
+    // classes and writes the actual SQL code for us at build time.
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx) // coroutine + Flow support
+    ksp(libs.androidx.room.compiler)
 
     // platform(...) applies the BOM so Compose libs below get matching versions.
     implementation(platform(libs.androidx.compose.bom))

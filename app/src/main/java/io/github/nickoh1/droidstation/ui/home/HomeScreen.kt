@@ -70,23 +70,36 @@ private val TileSize = 120.dp
  *   ┌───────────────────────────────────────────┐
  *   │ Games                        12:30  (P)   │  <- top bar
  *   │                                           │
- *   │  [■] [■] [■] [■] [■] [■]                  │  <- game row
+ *   │  [■] [■] [■] [■] [■] [+]                  │  <- game row, then "add folder"
  *   │  Game Title                               │
  *   │  PS1 · 1998                               │  <- details of the
  *   │  Short description...                     │     selected game
  *   └───────────────────────────────────────────┘
  *
  * The whole background takes the colors of the selected game.
+ *
+ * This composable only draws what it's given and reports clicks through
+ * callbacks ("stateless"), which is what lets @Preview show it with
+ * sample games. HomeRoute connects it to the real library.
  */
 @Composable
 fun HomeScreen(
     games: List<Game>,
+    isLoading: Boolean,
+    isScanning: Boolean,
+    onAddFolder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The row is every game plus the "add folder" tile at the end, which
+    // sits at index games.size.
+    val tileCount = games.size + 1
+
     // Which tile is selected. rememberSaveable keeps the value when the
-    // screen is rebuilt, e.g. after rotating the device.
-    var selectedIndex by rememberSaveable { mutableIntStateOf(0) }
-    val selectedGame = games.getOrNull(selectedIndex)
+    // screen is rebuilt, e.g. after rotating the device. coerceAtMost keeps
+    // it valid if games disappear after a rescan.
+    var savedIndex by rememberSaveable { mutableIntStateOf(0) }
+    val selectedIndex = savedIndex.coerceAtMost(tileCount - 1)
+    val selectedGame = games.getOrNull(selectedIndex) // null = the "add folder" tile
 
     // LazyListState remembers how far the row is scrolled. We start it at
     // the selected game, so after a rotation the row isn't reset to the start.
@@ -113,9 +126,18 @@ fun HomeScreen(
             // focusRequester must come BEFORE focusable() in the chain so
             // they apply to it.
             .onKeyEvent { event ->
-                val newIndex = homeKeyToIndex(event, selectedIndex, games.size)
+                if (event.key in ConfirmKeys) {
+                    // We act when the button is released: acting on press
+                    // would open the folder picker, which would then get
+                    // the "release" and might click something in it.
+                    // Launching games comes in the next roadmap step; for
+                    // now only the "add folder" tile reacts.
+                    if (event.type == KeyEventType.KeyUp && selectedGame == null && !isLoading) onAddFolder()
+                    return@onKeyEvent true
+                }
+                val newIndex = homeKeyToIndex(event, selectedIndex, tileCount)
                     ?: return@onKeyEvent false // not our key: let Android handle it (e.g. Back)
-                selectedIndex = newIndex
+                savedIndex = newIndex
                 true // "consumed": nobody else should react to this key
             }
             .focusRequester(focusRequester)
@@ -131,36 +153,54 @@ fun HomeScreen(
                 .systemBarsPadding()
                 .padding(vertical = 16.dp),
         ) {
-            TopBar(modifier = Modifier.padding(horizontal = 48.dp))
+            TopBar(isScanning = isScanning, modifier = Modifier.padding(horizontal = 48.dp))
 
             // Takes up all free space, pushing the row and details down.
             Spacer(modifier = Modifier.weight(1f))
 
-            LazyRow(
-                state = listState,
-                // Vertical padding leaves room for the selected tile to grow.
-                contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                itemsIndexed(games, key = { _, game -> game.id }) { index, game ->
-                    GameTile(
-                        game = game,
-                        selected = index == selectedIndex,
-                        onClick = { selectedIndex = index },
-                        modifier = Modifier.width(TileSize),
-                    )
+            // Show nothing until the database has answered, instead of
+            // briefly showing an empty library on every launch.
+            if (!isLoading) {
+                LazyRow(
+                    state = listState,
+                    // Vertical padding leaves room for the selected tile to grow.
+                    contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    itemsIndexed(games, key = { _, game -> game.id }) { index, game ->
+                        GameTile(
+                            game = game,
+                            selected = index == selectedIndex,
+                            onClick = { savedIndex = index },
+                            modifier = Modifier.width(TileSize),
+                        )
+                    }
+                    item(key = ADD_FOLDER_KEY) {
+                        AddFolderTile(
+                            selected = selectedGame == null,
+                            // Touch: the first tap selects the tile, the second opens the picker.
+                            onClick = { if (selectedGame == null) onAddFolder() else savedIndex = games.size },
+                            modifier = Modifier.width(TileSize),
+                        )
+                    }
                 }
-            }
 
-            if (selectedGame != null) {
-                GameDetails(
-                    game = selectedGame,
-                    modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 16.dp),
-                )
+                val detailsModifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 16.dp)
+                if (selectedGame != null) {
+                    GameDetails(game = selectedGame, modifier = detailsModifier)
+                } else {
+                    AddFolderDetails(libraryEmpty = games.isEmpty(), modifier = detailsModifier)
+                }
             }
         }
     }
 }
+
+/** A / Enter / D-pad center: the "confirm" buttons. */
+private val ConfirmKeys = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
+
+/** LazyRow keys must be unique; game ids are numbers, so a string can't clash. */
+private const val ADD_FOLDER_KEY = "add-folder"
 
 /**
  * Works out where the selection moves for a key press, or returns null if
@@ -219,7 +259,7 @@ private fun HomeBackground(game: Game?) {
 }
 
 @Composable
-private fun TopBar(modifier: Modifier = Modifier) {
+private fun TopBar(isScanning: Boolean, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,6 +270,14 @@ private fun TopBar(modifier: Modifier = Modifier) {
             color = TextPrimary,
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (isScanning) {
+            Text(
+                text = stringResource(R.string.home_scanning),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondary,
+            )
+            Spacer(modifier = Modifier.width(16.dp))
+        }
         Clock()
         Spacer(modifier = Modifier.width(16.dp))
         ProfileAvatar()
@@ -291,16 +339,37 @@ private fun GameDetails(game: Game, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "${game.platform} · ${game.year}",
+            // listOfNotNull drops the year if we don't know it yet: "PS1 · 1998" or just "PS1".
+            text = listOfNotNull(game.platform.shortName, game.year?.toString()).joinToString(" · "),
             style = MaterialTheme.typography.labelMedium,
             color = TextSecondary,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = game.description,
+            // Until metadata scraping exists, show the file name instead.
+            text = game.description ?: game.fileName,
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
             // Long lines are hard to read, so cap the width.
+            modifier = Modifier.widthIn(max = 480.dp),
+        )
+    }
+}
+
+/** Explains the "add folder" tile; doubles as the welcome text when the library is empty. */
+@Composable
+private fun AddFolderDetails(libraryEmpty: Boolean, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(if (libraryEmpty) R.string.home_empty_title else R.string.home_add_folder),
+            style = MaterialTheme.typography.displaySmall,
+            color = TextPrimary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(R.string.home_add_folder_hint),
+            style = MaterialTheme.typography.bodyLarge,
+            color = TextSecondary,
             modifier = Modifier.widthIn(max = 480.dp),
         )
     }
@@ -312,6 +381,14 @@ private fun GameDetails(game: Game, modifier: Modifier = Modifier) {
 @Composable
 private fun HomeScreenPreview() {
     DroidStationTheme {
-        HomeScreen(games = SampleGames.games)
+        HomeScreen(games = SampleGames.games, isLoading = false, isScanning = true, onAddFolder = {})
+    }
+}
+
+@Preview(widthDp = 860, heightDp = 400, showBackground = true, backgroundColor = 0xFF000000)
+@Composable
+private fun EmptyHomeScreenPreview() {
+    DroidStationTheme {
+        HomeScreen(games = emptyList(), isLoading = false, isScanning = false, onAddFolder = {})
     }
 }

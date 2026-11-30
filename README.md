@@ -19,13 +19,35 @@ emulator app).
 - Favorites, Recently Played and custom collections
 - Background music and themes
 
+## Adding your games
+
+Select the **+ Add ROM folder** tile at the end of the row and pick the folder
+that holds your games. DroidStation scans it and every subfolder, and rescans
+each time the app starts.
+
+The system is detected from the file type when only one system uses it
+(`.gba`, `.sfc`, `.n64`...). Shared file types like `.zip`, `.iso`, `.chd` or
+`.cue` need a folder named after the system, for example:
+
+```
+ROMs/
+├── psx/   Neon Drift (USA).cue, Neon Drift (USA) (Track 1).bin
+├── snes/  Moss Knight.zip
+└── gba/   Ember Crown.gba
+```
+
+Track files listed in a `.cue` and discs listed in an `.m3u` are hidden, so
+each game shows up once.
+
 ## Tech stack
 
 | Area | Choice |
 | --- | --- |
 | Language | Kotlin |
 | UI | Jetpack Compose + Material 3 |
-| Architecture | Single Activity, MVVM *(coming soon)* |
+| Architecture | Single Activity, MVVM (ViewModel + repository) |
+| Database | Room (SQLite) |
+| Storage access | Storage Access Framework (no storage permission needed) |
 | Build | Gradle (Kotlin DSL) + version catalog |
 | Min Android | 8.0 (API 26) |
 
@@ -40,7 +62,7 @@ emulator app).
 - [x] Project setup and app theme
 - [x] Console-style home screen (sample data)
 - [x] Controller / D-pad focus navigation
-- [ ] ROM folder scanning + local database (Room)
+- [x] ROM folder scanning + local database (Room)
 - [ ] Launching games in emulators
 - [ ] Metadata and artwork scraping
 - [ ] Favorites, recents, collections

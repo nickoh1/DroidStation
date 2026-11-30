@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,11 +20,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.nickoh1.droidstation.R
 import io.github.nickoh1.droidstation.data.Game
+import io.github.nickoh1.droidstation.ui.theme.SurfaceGlass
 import io.github.nickoh1.droidstation.ui.theme.TextPrimary
 
 /** How much bigger the selected tile gets. */
@@ -30,19 +36,63 @@ const val SELECTED_TILE_SCALE = 1.15f
 
 private val TileShape = RoundedCornerShape(12.dp)
 
-/**
- * A square game tile for the row on the home screen.
- *
- * The selected tile grows a little and gets a white border. Instead of
- * jumping straight to the new size, animateFloatAsState slides the scale
- * smoothly to its target every time `selected` changes.
- */
+/** A square game tile for the row on the home screen. */
 @Composable
 fun GameTile(
     game: Game,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    TileFrame(background = gameArtBrush(game), selected = selected, onClick = onClick, modifier = modifier) {
+        // Placeholder "cover art": the title on top of the game's gradient.
+        Text(
+            text = game.title,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The "+" tile at the end of the row that opens the folder picker. */
+@Composable
+fun AddFolderTile(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    TileFrame(background = SolidColor(SurfaceGlass), selected = selected, onClick = onClick, modifier = modifier) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(text = "+", style = MaterialTheme.typography.displaySmall, color = TextPrimary)
+            Text(
+                text = stringResource(R.string.home_add_folder),
+                style = MaterialTheme.typography.labelMedium,
+                color = TextPrimary,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * The look every tile shares: a rounded square that grows a little and
+ * gets a white border when selected.
+ *
+ * Instead of jumping straight to the new size, animateFloatAsState slides
+ * the scale smoothly to its target every time `selected` changes.
+ *
+ * `content: @Composable BoxScope.() -> Unit` lets callers put any UI inside,
+ * the same way Box { ... } itself works.
+ */
+@Composable
+private fun TileFrame(
+    background: Brush,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
 ) {
     val scale by animateFloatAsState(
         targetValue = if (selected) SELECTED_TILE_SCALE else 1f,
@@ -59,7 +109,7 @@ fun GameTile(
                 scaleY = scale
             }
             .clip(TileShape)
-            .background(gameArtBrush(game))
+            .background(background)
             .border(
                 width = 3.dp,
                 color = if (selected) TextPrimary else Color.Transparent,
@@ -71,18 +121,31 @@ fun GameTile(
             .clickable(onClick = onClick)
             .padding(8.dp),
         contentAlignment = Alignment.Center,
-    ) {
-        // Placeholder "cover art": the title on top of the game's gradient.
-        Text(
-            text = game.title,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
-            textAlign = TextAlign.Center,
-        )
-    }
+        content = content,
+    )
 }
 
-/** Turns a game's two placeholder colors into a diagonal gradient. */
-fun gameArtBrush(game: Game): Brush =
-    Brush.linearGradient(listOf(Color(game.artStart), Color(game.artEnd)))
+/**
+ * Color pairs for placeholder art, until real artwork arrives with metadata
+ * scraping. Colors are 0xAARRGGBB.
+ */
+private val PlaceholderArt = listOf(
+    0xFF6A11CB to 0xFF2575FC,
+    0xFF134E5E to 0xFF71B280,
+    0xFFCB2D3E to 0xFFEF473A,
+    0xFF0F2027 to 0xFF2C5364,
+    0xFFF7971E to 0xFFFFD200,
+    0xFF8E2DE2 to 0xFF4A00E0,
+    0xFF83A4D4 to 0xFFB6FBFF,
+    0xFF603813 to 0xFFB29F94,
+)
+
+/**
+ * A diagonal gradient for a game. The title's hash code picks the colors,
+ * so each game gets the same colors every time.
+ */
+fun gameArtBrush(game: Game): Brush {
+    // floorMod instead of %, because hashCode() can be negative.
+    val (start, end) = PlaceholderArt[Math.floorMod(game.title.hashCode(), PlaceholderArt.size)]
+    return Brush.linearGradient(listOf(Color(start), Color(end)))
+}

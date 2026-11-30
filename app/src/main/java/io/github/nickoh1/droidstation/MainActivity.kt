@@ -4,8 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import io.github.nickoh1.droidstation.data.SampleGames
-import io.github.nickoh1.droidstation.ui.home.HomeScreen
+import io.github.nickoh1.droidstation.ui.home.HomeRoute
 import io.github.nickoh1.droidstation.ui.theme.DroidStationTheme
 
 /**
@@ -28,8 +27,7 @@ class MainActivity : ComponentActivity() {
         // inside become the screen.
         setContent {
             DroidStationTheme {
-                // Sample games for now; the real library comes with ROM scanning.
-                HomeScreen(games = SampleGames.games)
+                HomeRoute()
             }
         }
     }
