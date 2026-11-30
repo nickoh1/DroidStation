@@ -3,4 +3,8 @@
      by adding e.g. values-es/strings.xml. -->
 <resources>
     <string name="app_name">DroidStation</string>
+
+    <!-- Home screen -->
+    <string name="home_tab_games">Games</string>
+    <string name="home_profile">Player</string>
 </resources>

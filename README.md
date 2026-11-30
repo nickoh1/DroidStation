@@ -38,7 +38,7 @@ emulator app).
 ## Roadmap
 
 - [x] Project setup and app theme
-- [ ] Console-style home screen (sample data)
+- [x] Console-style home screen (sample data)
 - [ ] Controller / D-pad focus navigation
 - [ ] ROM folder scanning + local database (Room)
 - [ ] Launching games in emulators
