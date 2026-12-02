@@ -39,6 +39,36 @@ ROMs/
 Track files listed in a `.cue` and discs listed in an `.m3u` are hidden, so
 each game shows up once.
 
+## Playing games
+
+Select a game and press **A** (or tap it again) to start it.
+
+To choose the emulator for a system, press **Y** on one of its games (or
+press and hold it). The choice applies to every game of that system. The
+list shows the installed emulators DroidStation knows, plus **other apps**
+that can open files. Those get the game the way a file manager's "Open
+with" does, so some of them open their own menu instead of the game.
+
+**Automatic**, the default, uses the first installed emulator on this list:
+
+| System | Emulators, in order |
+| --- | --- |
+| PS1 | DuckStation, RetroArch (PCSX ReARMed) |
+| PS2 | NetherSX2 / AetherSX2, ARMSX2, RetroArch (LRPS2) |
+| PSP | PPSSPP, RetroArch (PPSSPP) |
+| GameCube, Wii | Dolphin, RetroArch (Dolphin) |
+| DS | melonDS, RetroArch (melonDS DS) |
+| 3DS | Azahar / Lime3DS, RetroArch (Citra) |
+| Dreamcast | Flycast, Redream, RetroArch (Flycast) |
+| N64 | RetroArch (Mupen64Plus-Next), M64Plus FZ |
+| NES, SNES, GB, GBC, GBA | RetroArch (FCEUmm, Snes9x, Gambatte, mGBA) |
+| Master System, Genesis, Game Gear, Sega CD | RetroArch (Genesis Plus GX) |
+| Saturn, PC Engine, Arcade | RetroArch (YabaSanshiro, Beetle PCE Fast, FinalBurn Neo) |
+
+For RetroArch, download the core first (Main Menu → Load Core → Download a
+Core) and give RetroArch storage access. RetroArch is only used for games
+on the device's own storage or an SD card, since it needs a real file path.
+
 ## Tech stack
 
 | Area | Choice |
@@ -63,7 +93,7 @@ each game shows up once.
 - [x] Console-style home screen (sample data)
 - [x] Controller / D-pad focus navigation
 - [x] ROM folder scanning + local database (Room)
-- [ ] Launching games in emulators
+- [x] Launching games in emulators
 - [ ] Metadata and artwork scraping
 - [ ] Favorites, recents, collections
 - [ ] Game details, search, settings

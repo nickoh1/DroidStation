@@ -1,8 +1,10 @@
 package io.github.nickoh1.droidstation
 
 import android.app.Application
+import io.github.nickoh1.droidstation.data.EmulatorSettings
 import io.github.nickoh1.droidstation.data.LibraryRepository
 import io.github.nickoh1.droidstation.data.db.LibraryDatabase
+import io.github.nickoh1.droidstation.launch.GameLauncher
 
 /**
  * The Application object is created once, before any screen, and lives as
@@ -16,4 +18,7 @@ class DroidStationApp : Application() {
     val libraryRepository: LibraryRepository by lazy {
         LibraryRepository(LibraryDatabase.create(this), contentResolver)
     }
+
+    val gameLauncher: GameLauncher by lazy { GameLauncher(this) }
+    val emulatorSettings: EmulatorSettings by lazy { EmulatorSettings(this) }
 }

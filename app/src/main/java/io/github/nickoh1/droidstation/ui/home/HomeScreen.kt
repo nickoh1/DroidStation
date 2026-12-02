@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,7 +89,17 @@ fun HomeScreen(
     isLoading: Boolean,
     isScanning: Boolean,
     onAddFolder: () -> Unit,
+    onLaunchGame: (Game) -> Unit,
+    onOpenEmulatorPicker: (Game) -> Unit,
     modifier: Modifier = Modifier,
+    /** A short message over the screen, e.g. why a game didn't start. */
+    notice: String? = null,
+    /**
+     * The emulator picker, drawn on top of everything when it's open. It's
+     * passed in as a composable "slot" so this screen doesn't need to know
+     * how the picker works.
+     */
+    emulatorPicker: (@Composable () -> Unit)? = null,
 ) {
     // The row is every game plus the "add folder" tile at the end, which
     // sits at index games.size.
@@ -111,7 +122,9 @@ fun HomeScreen(
 
     // Key events (D-pad, keyboard, controller buttons) only go to the
     // composable that has focus, so grab focus as soon as the screen appears.
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    // The picker takes focus while it's open, so take it back when it closes.
+    val pickerOpen = emulatorPicker != null
+    LaunchedEffect(pickerOpen) { if (!pickerOpen) focusRequester.requestFocus() }
 
     // Whenever the selection changes, slide the row so the selected game
     // sits at the left edge, like a console dashboard. If the user holds a
@@ -126,13 +139,22 @@ fun HomeScreen(
             // focusRequester must come BEFORE focusable() in the chain so
             // they apply to it.
             .onKeyEvent { event ->
+                // While the picker is open, keys it doesn't use bubble up to
+                // here (onKeyEvent also runs for keys from children). Ignore
+                // them, so the row doesn't move behind the picker.
+                if (pickerOpen) return@onKeyEvent false
+                if (event.key == Key.ButtonY) {
+                    if (event.type == KeyEventType.KeyUp && selectedGame != null) onOpenEmulatorPicker(selectedGame)
+                    return@onKeyEvent true
+                }
                 if (event.key in ConfirmKeys) {
                     // We act when the button is released: acting on press
-                    // would open the folder picker, which would then get
-                    // the "release" and might click something in it.
-                    // Launching games comes in the next roadmap step; for
-                    // now only the "add folder" tile reacts.
-                    if (event.type == KeyEventType.KeyUp && selectedGame == null && !isLoading) onAddFolder()
+                    // would open the emulator (or folder picker), which
+                    // would then get the "release" and might press
+                    // something in its own menus.
+                    if (event.type == KeyEventType.KeyUp && !isLoading) {
+                        if (selectedGame != null) onLaunchGame(selectedGame) else onAddFolder()
+                    }
                     return@onKeyEvent true
                 }
                 val newIndex = homeKeyToIndex(event, selectedIndex, tileCount)
@@ -171,7 +193,13 @@ fun HomeScreen(
                         GameTile(
                             game = game,
                             selected = index == selectedIndex,
-                            onClick = { savedIndex = index },
+                            // Touch: the first tap selects the game, the second starts it.
+                            onClick = { if (index == selectedIndex) onLaunchGame(game) else savedIndex = index },
+                            // Touch: press and hold a game to pick its system's emulator.
+                            onLongClick = {
+                                savedIndex = index
+                                onOpenEmulatorPicker(game)
+                            },
                             modifier = Modifier.width(TileSize),
                         )
                     }
@@ -193,7 +221,33 @@ fun HomeScreen(
                 }
             }
         }
+
+        emulatorPicker?.invoke()
+
+        if (notice != null) {
+            Notice(
+                text = notice,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .systemBarsPadding()
+                    .padding(top = 64.dp, start = 48.dp, end = 48.dp),
+            )
+        }
     }
+}
+
+/** A frosted "pill" with a short message, like a console's pop-up notification. */
+@Composable
+private fun Notice(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = TextPrimary,
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(SurfaceGlass)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+    )
 }
 
 /** A / Enter / D-pad center: the "confirm" buttons. */
@@ -353,6 +407,12 @@ private fun GameDetails(game: Game, modifier: Modifier = Modifier) {
             // Long lines are hard to read, so cap the width.
             modifier = Modifier.widthIn(max = 480.dp),
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.home_game_buttons),
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+        )
     }
 }
 
@@ -381,7 +441,15 @@ private fun AddFolderDetails(libraryEmpty: Boolean, modifier: Modifier = Modifie
 @Composable
 private fun HomeScreenPreview() {
     DroidStationTheme {
-        HomeScreen(games = SampleGames.games, isLoading = false, isScanning = true, onAddFolder = {})
+        HomeScreen(
+            games = SampleGames.games,
+            isLoading = false,
+            isScanning = true,
+            onAddFolder = {},
+            onLaunchGame = {},
+            onOpenEmulatorPicker = {},
+            notice = "No emulator for PS1 found. Install DuckStation or RetroArch.",
+        )
     }
 }
 
@@ -389,6 +457,13 @@ private fun HomeScreenPreview() {
 @Composable
 private fun EmptyHomeScreenPreview() {
     DroidStationTheme {
-        HomeScreen(games = emptyList(), isLoading = false, isScanning = false, onAddFolder = {})
+        HomeScreen(
+            games = emptyList(),
+            isLoading = false,
+            isScanning = false,
+            onAddFolder = {},
+            onLaunchGame = {},
+            onOpenEmulatorPicker = {},
+        )
     }
 }

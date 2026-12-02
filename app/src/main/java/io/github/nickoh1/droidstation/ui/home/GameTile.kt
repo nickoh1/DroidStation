@@ -1,9 +1,10 @@
 package io.github.nickoh1.droidstation.ui.home
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -43,8 +44,15 @@ fun GameTile(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
-    TileFrame(background = gameArtBrush(game), selected = selected, onClick = onClick, modifier = modifier) {
+    TileFrame(
+        background = gameArtBrush(game),
+        selected = selected,
+        onClick = onClick,
+        onLongClick = onLongClick,
+        modifier = modifier,
+    ) {
         // Placeholder "cover art": the title on top of the game's gradient.
         Text(
             text = game.title,
@@ -86,12 +94,16 @@ fun AddFolderTile(
  * `content: @Composable BoxScope.() -> Unit` lets callers put any UI inside,
  * the same way Box { ... } itself works.
  */
+// combinedClickable (tap + long-press) is still marked "experimental" in this
+// Compose version: it works, but its API may change. @OptIn says we accept that.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TileFrame(
     background: Brush,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scale by animateFloatAsState(
@@ -118,7 +130,8 @@ private fun TileFrame(
             // The home screen itself handles the controller and keeps focus,
             // so a tile must never take focus. Tapping still works.
             .focusProperties { canFocus = false }
-            .clickable(onClick = onClick)
+            // combinedClickable = clickable plus long-press (and double-tap) support.
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(8.dp),
         contentAlignment = Alignment.Center,
         content = content,

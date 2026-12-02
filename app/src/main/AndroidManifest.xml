@@ -12,6 +12,55 @@
     <!-- We support gamepads, but don't require one (phones can use touch). -->
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
+    <!--
+        Since Android 11, an app can't see which other apps are installed
+        unless it lists them here ("package visibility"). These are the
+        emulators DroidStation can start (see launch/EmulatorCatalog.kt).
+        A unit test checks that this list and the catalog stay in sync.
+    -->
+    <queries>
+        <!-- RetroArch: 64-bit, 32-bit and Play Store builds -->
+        <package android:name="com.retroarch.aarch64" />
+        <package android:name="com.retroarch.ra32" />
+        <package android:name="com.retroarch" />
+        <!-- PS1 -->
+        <package android:name="com.github.stenzek.duckstation" />
+        <!-- PS2: NetherSX2 / AetherSX2 builds -->
+        <package android:name="xyz.aethersx2.android" />
+        <package android:name="xyz.aethersx2.tturnip" />
+        <package android:name="xyz.aethersx2.cturnip" />
+        <!-- PS2: ARMSX2 builds -->
+        <package android:name="com.armsx2" />
+        <package android:name="com.armsx2.nightly" />
+        <package android:name="come.nanodata.armsx2" />
+        <!-- PSP -->
+        <package android:name="org.ppsspp.ppssppgold" />
+        <package android:name="org.ppsspp.ppsspp" />
+        <!-- GameCube / Wii -->
+        <package android:name="org.dolphinemu.dolphinemu" />
+        <!-- DS -->
+        <package android:name="me.magnum.melonds" />
+        <package android:name="me.magnum.melondualds" />
+        <!-- 3DS -->
+        <package android:name="org.azahar_emu.azahar" />
+        <package android:name="io.github.lime3ds.android" />
+        <!-- Dreamcast -->
+        <package android:name="com.flycast.emulator" />
+        <package android:name="io.recompiled.redream" />
+        <!-- N64 -->
+        <package android:name="org.mupen64plusae.v3.fzurita.pro" />
+        <package android:name="org.mupen64plusae.v3.fzurita" />
+        <package android:name="org.mupen64plusae.v3.fzurita.amazon" />
+
+        <!-- Any other app that can open files, for the "Other apps" part
+             of the emulator picker. This is narrower than seeing every
+             installed app, which Google Play restricts. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="*/*" />
+        </intent>
+    </queries>
+
     <!-- android:name = our Application class, created once when the app starts. -->
     <application
         android:name=".DroidStationApp"

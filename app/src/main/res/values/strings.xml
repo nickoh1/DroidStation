@@ -10,5 +10,21 @@
     <string name="home_scanning">Scanning library…</string>
     <string name="home_add_folder">Add ROM folder</string>
     <string name="home_empty_title">Your library is empty</string>
+    <string name="home_game_buttons">A  Play     Y  Choose emulator</string>
     <string name="home_add_folder_hint">Pick the folder with your games. Systems are found from file types and from folder names like psx, ps2, snes or gba, so keep games for each system in their own folder.</string>
+
+    <!-- Launching games. %1$s = system, e.g. "PS1"; %2$s = emulator names joined with launch_or. -->
+    <string name="launch_no_emulator">No emulator for %1$s found. Install %2$s.</string>
+    <!-- The spaces are kept because the text is in quotes. -->
+    <string name="launch_or">" or "</string>
+    <!-- %1$s = emulator name, e.g. "DuckStation". -->
+    <string name="launch_failed">Couldn\'t start %1$s.</string>
+
+    <!-- Emulator picker. %1$s = system, e.g. "PS2". -->
+    <string name="picker_title">Emulator for %1$s</string>
+    <string name="picker_hint">Used for every %1$s game. A to choose, B to close.</string>
+    <string name="picker_automatic">Automatic</string>
+    <!-- %1$s = the emulator Automatic would use, e.g. "NetherSX2". -->
+    <string name="picker_automatic_with">Automatic (%1$s)</string>
+    <string name="picker_other_apps">OTHER APPS: may open the app without starting the game</string>
 </resources>

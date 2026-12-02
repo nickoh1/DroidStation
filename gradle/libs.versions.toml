@@ -12,6 +12,8 @@ activityCompose = "1.9.3"
 composeBom = "2024.12.01"     # "Bill of Materials": keeps all Compose libs on matching versions
 ksp = "2.1.0-1.0.29"          # Kotlin Symbol Processing: generates code at build time (Room uses it). Must match the Kotlin version.
 room = "2.7.1"                # Room: a typed, safe layer on top of Android's built-in SQLite database
+datastore = "1.1.1"           # DataStore: saves small settings (key -> value) to a file
+junit = "4.13.2"              # Unit tests that run on the computer, no device needed
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -22,6 +24,8 @@ androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lif
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 # Compose libraries have no version here - the BOM supplies it.
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }

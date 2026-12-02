@@ -76,6 +76,9 @@ dependencies {
     implementation(libs.androidx.room.ktx) // coroutine + Flow support
     ksp(libs.androidx.room.compiler)
 
+    // DataStore: remembers settings, like the emulator picked for each system.
+    implementation(libs.androidx.datastore.preferences)
+
     // platform(...) applies the BOM so Compose libs below get matching versions.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -85,4 +88,8 @@ dependencies {
 
     // debugImplementation = only included in debug builds, not the final app.
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    // testImplementation = only for the unit tests in src/test (run with
+    // gradlew test). They run on the computer, not on a device.
+    testImplementation(libs.junit)
 }

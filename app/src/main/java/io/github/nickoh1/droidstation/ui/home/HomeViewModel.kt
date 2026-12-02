@@ -8,9 +8,17 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.nickoh1.droidstation.DroidStationApp
+import io.github.nickoh1.droidstation.data.EmulatorSettings
 import io.github.nickoh1.droidstation.data.Game
+import io.github.nickoh1.droidstation.data.Platform
+import io.github.nickoh1.droidstation.launch.EmulatorChoice
 import io.github.nickoh1.droidstation.data.LibraryRepository
+import io.github.nickoh1.droidstation.launch.GameLauncher
+import io.github.nickoh1.droidstation.launch.LaunchResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Everything the home screen needs to draw itself. */
 data class HomeUiState(
@@ -25,6 +34,20 @@ data class HomeUiState(
     /** True until the database has answered once, so we don't flash "empty library". */
     val isLoading: Boolean = true,
     val isScanning: Boolean = false,
+    /** Why the last game didn't start, shown for a few seconds. Null = nothing to show. */
+    val launchProblem: LaunchResult? = null,
+    /** The open emulator picker, or null when it's closed. */
+    val emulatorPicker: EmulatorPickerState? = null,
+)
+
+/** What the emulator picker shows for one system. */
+data class EmulatorPickerState(
+    val platform: Platform,
+    val choices: List<EmulatorChoice>,
+    /** The saved choice, or null for Automatic. */
+    val currentId: String?,
+    /** What Automatic would pick right now, or null if nothing is installed. */
+    val automaticName: String?,
 )
 
 /**
@@ -35,21 +58,37 @@ data class HomeUiState(
  * The UI reads [uiState] and calls functions like [onFolderPicked]; it never
  * touches the database itself.
  */
-class HomeViewModel(private val repository: LibraryRepository) : ViewModel() {
+class HomeViewModel(
+    private val repository: LibraryRepository,
+    private val launcher: GameLauncher,
+    private val settings: EmulatorSettings,
+) : ViewModel() {
 
     /** How many scans are running. A counter, because two can overlap. */
     private val runningScans = MutableStateFlow(0)
 
+    private val launchProblem = MutableStateFlow<LaunchResult?>(null)
+    /** The timer that hides [launchProblem] again, so a new problem can restart it. */
+    private var hideProblemJob: Job? = null
+
+    private val emulatorPicker = MutableStateFlow<EmulatorPickerState?>(null)
+
     /**
-     * combine() merges two flows: whenever the games OR the scan count
-     * changes, it builds a new HomeUiState. stateIn() turns that into a
+     * combine() merges flows: whenever any of them changes (games, scan
+     * count, launch problem, picker), it builds a new HomeUiState. stateIn() turns that into a
      * StateFlow, which always has a current value for the UI to show.
      * WhileSubscribed(5_000) stops listening to the database 5 seconds after
      * the UI goes away (e.g. app in background), but not during a quick rotation.
      */
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.games, runningScans) { games, scans ->
-            HomeUiState(games = games, isLoading = false, isScanning = scans > 0)
+        combine(repository.games, runningScans, launchProblem, emulatorPicker) { games, scans, problem, picker ->
+            HomeUiState(
+                games = games,
+                isLoading = false,
+                isScanning = scans > 0,
+                launchProblem = problem,
+                emulatorPicker = picker,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     init {
@@ -60,6 +99,54 @@ class HomeViewModel(private val repository: LibraryRepository) : ViewModel() {
     /** Called with the folder from the system picker, or null if the player backed out. */
     fun onFolderPicked(uri: Uri?) {
         if (uri != null) scan { repository.addFolder(uri) }
+    }
+
+    /** Starts [game] in the emulator picked for its system, or the best installed one. */
+    fun onLaunchGame(game: Game) {
+        viewModelScope.launch {
+            val choice = settings.choiceFor(game.platform)
+            // Checking installed apps asks the system, so do it off the main thread.
+            val result = withContext(Dispatchers.IO) { launcher.launch(game, choice) }
+            showLaunchProblem(result.takeUnless { it is LaunchResult.Launched })
+        }
+    }
+
+    /** Opens the emulator picker for [game]'s system. */
+    fun onOpenEmulatorPicker(game: Game) {
+        viewModelScope.launch {
+            val picker = withContext(Dispatchers.IO) {
+                EmulatorPickerState(
+                    platform = game.platform,
+                    choices = launcher.choicesFor(game),
+                    currentId = settings.choiceFor(game.platform),
+                    automaticName = launcher.automaticEmulator(game)?.name,
+                )
+            }
+            emulatorPicker.value = picker
+        }
+    }
+
+    /** Saves the picked emulator ([choiceId] null = Automatic) and closes the picker. */
+    fun onEmulatorChosen(choiceId: String?) {
+        val picker = emulatorPicker.value ?: return
+        emulatorPicker.value = null
+        viewModelScope.launch { settings.setChoice(picker.platform, choiceId) }
+    }
+
+    fun onCloseEmulatorPicker() {
+        emulatorPicker.value = null
+    }
+
+    /** Shows [problem] for a few seconds; null hides the current one. */
+    private fun showLaunchProblem(problem: LaunchResult?) {
+        hideProblemJob?.cancel()
+        launchProblem.value = problem
+        if (problem != null) {
+            hideProblemJob = viewModelScope.launch {
+                delay(5_000)
+                launchProblem.value = null
+            }
+        }
     }
 
     private fun scan(block: suspend () -> Unit) {
@@ -88,7 +175,7 @@ class HomeViewModel(private val repository: LibraryRepository) : ViewModel() {
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as DroidStationApp
-                HomeViewModel(app.libraryRepository)
+                HomeViewModel(app.libraryRepository, app.gameLauncher, app.emulatorSettings)
             }
         }
     }
