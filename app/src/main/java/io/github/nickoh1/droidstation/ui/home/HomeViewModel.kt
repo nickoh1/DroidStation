@@ -40,15 +40,29 @@ data class HomeUiState(
     val emulatorPicker: EmulatorPickerState? = null,
 )
 
-/** What the emulator picker shows for one system. */
+/** Which games a choice in the emulator picker applies to. */
+enum class PickerScope {
+    /** Only the game the picker was opened on. */
+    GAME,
+    /** Every game of that system that has no choice of its own. */
+    SYSTEM,
+}
+
+/** What the emulator picker shows, for one game and its system. */
 data class EmulatorPickerState(
-    val platform: Platform,
+    val game: Game,
     val choices: List<EmulatorChoice>,
-    /** The saved choice, or null for Automatic. */
-    val currentId: String?,
+    /** The game's own saved choice, or null to use the system's. */
+    val gameChoiceId: String?,
+    /** The system's saved choice, or null for Automatic. */
+    val systemChoiceId: String?,
     /** What Automatic would pick right now, or null if nothing is installed. */
     val automaticName: String?,
-)
+    /** What the game uses without a choice of its own (the system's choice, or Automatic). */
+    val systemEmulatorName: String?,
+) {
+    val platform: Platform get() = game.platform
+}
 
 /**
  * The home screen's "brain" (the VM in MVVM).
@@ -101,36 +115,51 @@ class HomeViewModel(
         if (uri != null) scan { repository.addFolder(uri) }
     }
 
-    /** Starts [game] in the emulator picked for its system, or the best installed one. */
+    /**
+     * Starts [game] in the emulator picked for it, or else the one picked
+     * for its system, or else the best installed one.
+     */
     fun onLaunchGame(game: Game) {
         viewModelScope.launch {
-            val choice = settings.choiceFor(game.platform)
+            val choices = listOf(settings.choiceFor(game), settings.choiceFor(game.platform))
             // Checking installed apps asks the system, so do it off the main thread.
-            val result = withContext(Dispatchers.IO) { launcher.launch(game, choice) }
+            val result = withContext(Dispatchers.IO) { launcher.launch(game, choices) }
             showLaunchProblem(result.takeUnless { it is LaunchResult.Launched })
         }
     }
 
-    /** Opens the emulator picker for [game]'s system. */
+    /** Opens the emulator picker for [game] and its system. */
     fun onOpenEmulatorPicker(game: Game) {
         viewModelScope.launch {
+            val systemChoiceId = settings.choiceFor(game.platform)
             val picker = withContext(Dispatchers.IO) {
                 EmulatorPickerState(
-                    platform = game.platform,
+                    game = game,
                     choices = launcher.choicesFor(game),
-                    currentId = settings.choiceFor(game.platform),
+                    gameChoiceId = settings.choiceFor(game),
+                    systemChoiceId = systemChoiceId,
                     automaticName = launcher.automaticEmulator(game)?.name,
+                    systemEmulatorName = launcher.emulatorNameFor(game, listOf(systemChoiceId)),
                 )
             }
             emulatorPicker.value = picker
         }
     }
 
-    /** Saves the picked emulator ([choiceId] null = Automatic) and closes the picker. */
-    fun onEmulatorChosen(choiceId: String?) {
+    /**
+     * Saves the picked emulator for the game or its whole system ([scope]),
+     * and closes the picker. [choiceId] null clears the choice: the game
+     * goes back to its system's, the system back to Automatic.
+     */
+    fun onEmulatorChosen(scope: PickerScope, choiceId: String?) {
         val picker = emulatorPicker.value ?: return
         emulatorPicker.value = null
-        viewModelScope.launch { settings.setChoice(picker.platform, choiceId) }
+        viewModelScope.launch {
+            when (scope) {
+                PickerScope.GAME -> settings.setChoice(picker.game, choiceId)
+                PickerScope.SYSTEM -> settings.setChoice(picker.platform, choiceId)
+            }
+        }
     }
 
     fun onCloseEmulatorPicker() {

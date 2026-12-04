@@ -40,12 +40,15 @@ class GameLauncher(private val context: Context) {
     private val packageManager = context.packageManager
 
     /**
-     * Starts [game] with the player's [choiceId] for its system (see
-     * EmulatorSettings), or with the best installed emulator if there's no
-     * choice, or the chosen app has been uninstalled since.
+     * Starts [game] with the first of the player's [choiceIds] that still
+     * works (see EmulatorSettings), or with the best installed emulator if
+     * there are none, or all of them have been uninstalled since.
+     *
+     * The list is in order of priority: the game's own choice first, then
+     * its system's. A null entry means "no choice made" and is skipped.
      */
-    fun launch(game: Game, choiceId: String?): LaunchResult {
-        val chosen = choiceId?.let { chosenTarget(game, it) }
+    fun launch(game: Game, choiceIds: List<String?>): LaunchResult {
+        val chosen = firstChosenTarget(game, choiceIds)
         if (chosen != null) {
             return if (start(chosen.second)) LaunchResult.Launched(chosen.first) else LaunchResult.Failed(chosen.first)
         }
@@ -68,6 +71,14 @@ class GameLauncher(private val context: Context) {
     fun automaticEmulator(game: Game): Emulator? = usableEmulators(game).firstOrNull()
 
     /**
+     * The name of the app [launch] would use with these [choiceIds], or null
+     * if nothing is installed. Lets the picker say what "Automatic" or "same
+     * as the system" actually means right now.
+     */
+    fun emulatorNameFor(game: Game, choiceIds: List<String?>): String? =
+        firstChosenTarget(game, choiceIds)?.first ?: automaticEmulator(game)?.name
+
+    /**
      * Everything the player could pick for [game]'s system: the installed
      * emulators from our catalog first, then any other app that opens files.
      */
@@ -88,6 +99,11 @@ class GameLauncher(private val context: Context) {
 
         return known + others
     }
+
+    /** The first choice that can still run [game], as its name and intent. */
+    private fun firstChosenTarget(game: Game, choiceIds: List<String?>): Pair<String, Intent>? =
+        // firstNotNullOfOrNull: try each id in turn, keep the first non-null answer.
+        choiceIds.filterNotNull().firstNotNullOfOrNull { chosenTarget(game, it) }
 
     /** The chosen app's name and intent, or null if it's gone or can't run this game. */
     private fun chosenTarget(game: Game, choiceId: String): Pair<String, Intent>? {

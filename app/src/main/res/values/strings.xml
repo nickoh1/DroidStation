@@ -20,9 +20,17 @@
     <!-- %1$s = emulator name, e.g. "DuckStation". -->
     <string name="launch_failed">Couldn\'t start %1$s.</string>
 
-    <!-- Emulator picker. %1$s = system, e.g. "PS2". -->
+    <!-- Emulator picker. %1$s = game title, e.g. "Frostline". -->
     <string name="picker_title">Emulator for %1$s</string>
-    <string name="picker_hint">Used for every %1$s game. A to choose, B to close.</string>
+    <!-- The two tabs. %1$s = system, e.g. "PS2". -->
+    <string name="picker_tab_game">This game</string>
+    <string name="picker_tab_system">All %1$s games</string>
+    <string name="picker_hint_game">Only for this game. ◀ ▶ to switch tabs, A to choose, B to close.</string>
+    <string name="picker_hint_system">For every %1$s game without its own choice. ◀ ▶ to switch tabs, A to choose, B to close.</string>
+    <!-- First row of the "This game" tab: no choice of its own. %1$s = system. -->
+    <string name="picker_same_as_system">Same as all %1$s games</string>
+    <!-- %2$s = the emulator that means right now, e.g. "Eden". -->
+    <string name="picker_same_as_system_with">Same as all %1$s games (%2$s)</string>
     <string name="picker_automatic">Automatic</string>
     <!-- %1$s = the emulator Automatic would use, e.g. "NetherSX2". -->
     <string name="picker_automatic_with">Automatic (%1$s)</string>

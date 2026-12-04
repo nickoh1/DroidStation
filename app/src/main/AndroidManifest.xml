@@ -51,6 +51,15 @@
         <package android:name="org.mupen64plusae.v3.fzurita.pro" />
         <package android:name="org.mupen64plusae.v3.fzurita" />
         <package android:name="org.mupen64plusae.v3.fzurita.amazon" />
+        <!-- Switch: Eden builds, Lemon, then Kenji-NX -->
+        <package android:name="dev.eden.eden_emulator" />
+        <package android:name="dev.legacy.eden_emulator" />
+        <package android:name="dev.eden.eden_emulator.nightly" />
+        <package android:name="dev.legacy.eden_emulator.nightly" />
+        <package android:name="com.miHoYo.Yuanshen" />
+        <package android:name="com.miHoYo.Yuanshen.nightly" />
+        <package android:name="dev.lemon.lemon_emulator" />
+        <package android:name="org.kenjinx.android" />
 
         <!-- Any other app that can open files, for the "Other apps" part
              of the emulator picker. This is narrower than seeing every

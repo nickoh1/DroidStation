@@ -35,6 +35,7 @@ object EmulatorCatalog {
         Platform.PS1 -> listOf(DUCKSTATION, retroArch("PCSX ReARMed", "pcsx_rearmed"))
         Platform.PS2 -> listOf(NETHERSX2, ARMSX2, retroArch("LRPS2", "pcsx2"))
         Platform.PSP -> listOf(PPSSPP, retroArch("PPSSPP", "ppsspp"))
+        Platform.SWITCH -> listOf(EDEN, LEMON, KENJI_NX)
         Platform.ARCADE -> listOf(retroArch("FinalBurn Neo", "fbneo"))
     }
 
@@ -140,6 +141,44 @@ object EmulatorCatalog {
         name = "Redream",
         apps = listOf(EmulatorApp("io.recompiled.redream", "io.recompiled.redream.MainActivity")),
         handoff = RomHandoff.UriData(),
+        clearTask = false,
+    )
+
+    private val EDEN = Emulator(
+        id = "eden",
+        name = "Eden",
+        // Release builds first, then nightlies. "legacy" builds are for older
+        // phones. The com.miHoYo.Yuanshen builds are Eden under another
+        // name, which gets them the faster GPU settings some phones only
+        // give to that game.
+        apps = listOf(
+            "dev.eden.eden_emulator", "dev.legacy.eden_emulator",
+            "dev.eden.eden_emulator.nightly", "dev.legacy.eden_emulator.nightly",
+            "com.miHoYo.Yuanshen", "com.miHoYo.Yuanshen.nightly",
+        ).map { EmulatorApp(it, "org.yuzu.yuzu_emu.activities.EmulationActivity") },
+        // An NFC action looks odd for starting a game, but it's the one ES-DE
+        // uses for Eden, so we copy it. The game goes in the intent's data.
+        // (Eden grew out of yuzu, which is why its screens live under
+        // "org.yuzu.yuzu_emu".)
+        handoff = RomHandoff.UriData(action = "android.nfc.action.TECH_DISCOVERED"),
+        clearTask = false,
+    )
+
+    // Not in ES-DE yet. Its game screen accepts the same intents as Eden's
+    // (checked in its manifest on the device), so it's started the same way.
+    private val LEMON = Emulator(
+        id = "lemon",
+        name = "Lemon",
+        apps = listOf(EmulatorApp("dev.lemon.lemon_emulator", "dev.lemon.lemon_emu.activities.EmulationActivity")),
+        handoff = RomHandoff.UriData(action = "android.nfc.action.TECH_DISCOVERED"),
+        clearTask = false,
+    )
+
+    private val KENJI_NX = Emulator(
+        id = "kenji-nx",
+        name = "Kenji-NX",
+        apps = listOf(EmulatorApp("org.kenjinx.android", "org.kenjinx.android.MainActivity")),
+        handoff = RomHandoff.UriExtra(key = "bootPath", action = "org.kenjinx.android.LAUNCH_GAME"),
         clearTask = false,
     )
 

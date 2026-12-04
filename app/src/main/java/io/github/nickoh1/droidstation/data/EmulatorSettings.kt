@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.first
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 /**
- * Remembers which emulator the player picked for each system.
+ * Remembers which emulator the player picked for each system, and for
+ * single games that should use something else (a per-game override).
  *
  * This is a few key -> value pairs, not a list of things to search through,
  * so it lives in DataStore instead of the Room database. DataStore reads and
@@ -40,6 +41,21 @@ class EmulatorSettings(private val context: Context) {
         }
     }
 
+    /** The player's choice for this one [game], or null to use its system's choice. */
+    suspend fun choiceFor(game: Game): String? =
+        context.settingsStore.data.first()[keyFor(game)]
+
+    /** Saves the choice for [game]; null goes back to its system's choice. */
+    suspend fun setChoice(game: Game, choiceId: String?) {
+        context.settingsStore.edit { settings ->
+            if (choiceId == null) settings.remove(keyFor(game)) else settings[keyFor(game)] = choiceId
+        }
+    }
+
     // Keyed by the enum's name ("PS1"), which never changes, unlike shortName.
     private fun keyFor(platform: Platform) = stringPreferencesKey("emulator.${platform.name}")
+
+    // Keyed by the game's file URI, not its database id: the URI stays the
+    // same across rescans, and even if the game is removed and added back.
+    private fun keyFor(game: Game) = stringPreferencesKey("emulator.game.${game.uri}")
 }

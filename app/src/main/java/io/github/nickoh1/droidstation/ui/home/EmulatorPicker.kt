@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,10 +43,12 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.nickoh1.droidstation.R
 import io.github.nickoh1.droidstation.data.Platform
+import io.github.nickoh1.droidstation.data.SampleGames
 import io.github.nickoh1.droidstation.launch.EmulatorApp
 import io.github.nickoh1.droidstation.launch.EmulatorChoice
 import io.github.nickoh1.droidstation.launch.EmulatorCatalog
@@ -61,42 +64,61 @@ import io.github.nickoh1.droidstation.ui.theme.TextSecondary
 private data class PickerRow(val id: String?, val label: String, val isOtherApp: Boolean)
 
 /**
- * A panel over the home screen for choosing the emulator a system's games
- * open in:
+ * A panel over the home screen for choosing the emulator a game opens in,
+ * either for just that game or for its whole system:
  *
- *   ┌ Emulator for PS2 ─────────────────┐
- *   │ ✓ Automatic (NetherSX2)           │
+ *   ┌ Emulator for Frostline ───────────┐
+ *   │ [This game]  All PS2 games        │  <- tabs: ◀ ▶ or L1 / R1
+ *   │ ✓ Same as all PS2 games (ARMSX2)  │  <- no choice of its own
  *   │   NetherSX2                       │  <- emulators we know, installed
  *   │   ARMSX2                          │
  *   │ OTHER APPS                        │
  *   │   Some App                        │  <- anything else that opens files
  *   └───────────────────────────────────┘
  *
+ * On the "All PS2 games" tab the first row is "Automatic" instead.
+ *
  * Up/Down move, A picks, B (or Back) closes. Like the home screen, the
  * panel takes focus itself and handles the keys, so the tiles behind it
  * don't react while it's open.
+ *
+ * @param onChoose called with the tab the choice was made on and the
+ *   picked choice id (null = the first row).
  */
 @Composable
 fun EmulatorPicker(
     state: EmulatorPickerState,
-    onChoose: (String?) -> Unit,
+    onChoose: (PickerScope, String?) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val automaticLabel = if (state.automaticName != null) {
-        stringResource(R.string.picker_automatic_with, state.automaticName)
-    } else {
-        stringResource(R.string.picker_automatic)
+    // The picker always opens on "This game": it was opened on a game.
+    var scope by remember(state) { mutableStateOf(PickerScope.GAME) }
+
+    val system = state.platform.shortName
+    val firstRowLabel = when (scope) {
+        PickerScope.GAME -> state.systemEmulatorName
+            ?.let { stringResource(R.string.picker_same_as_system_with, system, it) }
+            ?: stringResource(R.string.picker_same_as_system, system)
+        PickerScope.SYSTEM -> state.automaticName
+            ?.let { stringResource(R.string.picker_automatic_with, it) }
+            ?: stringResource(R.string.picker_automatic)
     }
-    // remember(state) builds the rows again only if the picker's content changes.
-    val rows = remember(state, automaticLabel) {
-        listOf(PickerRow(null, automaticLabel, isOtherApp = false)) +
+    // remember(...) builds the rows again only if one of these changes.
+    val rows = remember(state, firstRowLabel) {
+        listOf(PickerRow(null, firstRowLabel, isOtherApp = false)) +
             state.choices.map { PickerRow(it.id, it.name, it is EmulatorChoice.OtherApp) }
     }
-    // If the saved app was uninstalled, it isn't in the list: mark Automatic
-    // instead, since that's what will be used.
-    val currentIndex = rows.indexOfFirst { it.id == state.currentId }.coerceAtLeast(0)
-    var focusedIndex by remember(state) { mutableIntStateOf(currentIndex) }
+    val savedId = when (scope) {
+        PickerScope.GAME -> state.gameChoiceId
+        PickerScope.SYSTEM -> state.systemChoiceId
+    }
+    // If the saved app was uninstalled, it isn't in the list: mark the first
+    // row instead, since that's what will be used.
+    val currentIndex = rows.indexOfFirst { it.id == savedId }.coerceAtLeast(0)
+    // Switching tabs moves the highlight to that tab's saved choice.
+    var focusedIndex by remember(state, scope) { mutableIntStateOf(currentIndex) }
+    val switchTab = { scope = if (scope == PickerScope.GAME) PickerScope.SYSTEM else PickerScope.GAME }
 
     val listState = rememberLazyListState()
     val focusRequester = remember { FocusRequester() }
@@ -119,8 +141,10 @@ fun EmulatorPicker(
                 when (event.key) {
                     Key.DirectionUp -> if (isDown) focusedIndex = (focusedIndex - 1).coerceAtLeast(0)
                     Key.DirectionDown -> if (isDown) focusedIndex = (focusedIndex + 1).coerceAtMost(rows.lastIndex)
+                    // There are only two tabs, so left and right both just switch.
+                    Key.DirectionLeft, Key.DirectionRight, Key.ButtonL1, Key.ButtonR1 -> if (isDown) switchTab()
                     // On release, like the home screen, so the next screen never gets a stray "release".
-                    Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> if (isUp) onChoose(rows[focusedIndex].id)
+                    Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter -> if (isUp) onChoose(scope, rows[focusedIndex].id)
                     Key.ButtonB, Key.Back, Key.Escape -> if (isUp) onDismiss()
                     // Not ours (e.g. volume): let Android handle it. The home
                     // screen ignores keys while the picker is open.
@@ -144,13 +168,27 @@ fun EmulatorPicker(
                 .padding(24.dp),
         ) {
             Text(
-                text = stringResource(R.string.picker_title, state.platform.shortName),
+                text = stringResource(R.string.picker_title, state.game.title),
                 style = MaterialTheme.typography.titleMedium,
                 color = TextPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PickerTab(stringResource(R.string.picker_tab_game), selected = scope == PickerScope.GAME) {
+                    scope = PickerScope.GAME
+                }
+                PickerTab(stringResource(R.string.picker_tab_system, system), selected = scope == PickerScope.SYSTEM) {
+                    scope = PickerScope.SYSTEM
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.picker_hint, state.platform.shortName),
+                text = when (scope) {
+                    PickerScope.GAME -> stringResource(R.string.picker_hint_game)
+                    PickerScope.SYSTEM -> stringResource(R.string.picker_hint_system, system)
+                },
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondary,
             )
@@ -175,12 +213,28 @@ fun EmulatorPicker(
                         row = row,
                         focused = index == focusedIndex,
                         current = index == currentIndex,
-                        onClick = { onChoose(row.id) },
+                        onClick = { onChoose(scope, row.id) },
                     )
                 }
             }
         }
     }
+}
+
+/** One tab at the top of the picker. The selected one is filled in. */
+@Composable
+private fun PickerTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (selected) TextPrimary else TextSecondary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (selected) SurfaceGlass else Color.Transparent)
+            .border(2.dp, if (selected) AccentBlue else SurfaceGlass, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    )
 }
 
 @Composable
@@ -213,13 +267,15 @@ private fun EmulatorPickerPreview() {
     DroidStationTheme {
         EmulatorPicker(
             state = EmulatorPickerState(
-                platform = Platform.PS2,
+                game = SampleGames.games.first { it.platform == Platform.PS2 },
                 choices = EmulatorCatalog.forPlatform(Platform.PS2).map { EmulatorChoice.Known(it) } +
                     EmulatorChoice.OtherApp(EmulatorApp("com.example.files", "com.example.files.Open"), "Some App"),
-                currentId = "armsx2",
+                gameChoiceId = null,
+                systemChoiceId = "armsx2",
                 automaticName = "NetherSX2",
+                systemEmulatorName = "ARMSX2",
             ),
-            onChoose = {},
+            onChoose = { _, _ -> },
             onDismiss = {},
         )
     }

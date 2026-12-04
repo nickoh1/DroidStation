@@ -14,7 +14,7 @@ package io.github.nickoh1.droidstation.data
  *     extension decides, but only if exactly one system uses it
  *     (".gba" can only be Game Boy Advance; ".iso" could be many).
  *  3. Anything else is skipped, and so are folders for systems we can't
- *     run yet ("ps4", "switch"...).
+ *     run yet ("ps4", "xbox"...).
  */
 enum class Platform(
     /** Short name shown in the UI. */
@@ -44,6 +44,10 @@ enum class Platform(
     PS1("PS1", setOf("psx", "ps1", "playstation", "playstation1"), setOf("pbp") + DISCS),
     PS2("PS2", setOf("ps2", "playstation2"), DISCS),
     PSP("PSP", setOf("psp", "playstationportable"), setOf("cso") + DISCS),
+    // Only whole-game files: .nsp (eShop format), .xci (cartridge dump) and
+    // .nro (homebrew). Not .nca: an unpacked game is dozens of .nca files,
+    // so each one would show up as its own "game".
+    SWITCH("Switch", setOf("switch", "nintendoswitch"), setOf("nsp", "xci", "nro")),
     ARCADE("Arcade", setOf("arcade", "mame", "fbneo", "fba", "finalburn", "neogeo", "cps1", "cps2", "cps3"), ARCHIVES + "chd"),
     ;
 
@@ -66,7 +70,7 @@ enum class Platform(
 
         /**
          * True for folders named after systems DroidStation can't run, like
-         * "ps4" or "switch". Their game dumps hold thousands of internal data
+         * "ps4" or "xbox". Their game dumps hold thousands of internal data
          * files, so the scanner skips them instead of digging through them.
          */
         fun isUnsupportedSystemFolder(name: String): Boolean =
@@ -95,5 +99,5 @@ private val FOLDER_ONLY_EXTENSIONS = setOf("wad")
 
 private val UNSUPPORTED_SYSTEM_FOLDERS = setOf(
     "ps3", "playstation3", "ps4", "playstation4", "ps5", "playstation5",
-    "switch", "nintendoswitch", "switch2", "xbox", "xbox360", "xboxone", "xboxseries",
+    "switch2", "xbox", "xbox360", "xboxone", "xboxseries",
 )

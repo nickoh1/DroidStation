@@ -74,6 +74,8 @@ class RomScanner(private val resolver: ContentResolver) {
         return files.mapNotNull { file ->
             if (file.name.lowercase() in partFiles) return@mapNotNull null
             val platform = detectPlatform(file.extension, platformHint) ?: return@mapNotNull null
+            // Switch updates and DLC aren't games you can start on their own.
+            if (platform == Platform.SWITCH && isSwitchAddOn(file.name)) return@mapNotNull null
             ScannedRom(
                 uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, file.documentId).toString(),
                 fileName = file.name,
@@ -165,6 +167,27 @@ class RomScanner(private val resolver: ContentResolver) {
         fun detectPlatform(extension: String, platformHint: Platform?): Platform? =
             platformHint?.takeIf { extension in it.extensions }
                 ?: Platform.fromExtension(extension)
+
+        /** A 16-digit hex Switch title id in brackets, e.g. "[0100ABC001234000]". */
+        private val SWITCH_TITLE_ID = Regex("""\[([0-9a-fA-F]{16})]""")
+
+        /** Tags dump tools put on update and DLC files. */
+        private val SWITCH_ADD_ON_TAG = Regex("""[(\[](upd|update|dlc)[)\]]""", RegexOption.IGNORE_CASE)
+
+        /**
+         * True for a Switch update or DLC file, like "Game [0100ABC001234800][v65536].nsp".
+         *
+         * Every Switch title has an id, and dump tools usually put it in the
+         * file name. A base game's id ends in "000", an update's in "800",
+         * and a DLC's in its own number ("001", "002"...). So any id that
+         * doesn't end in "000" is an add-on. Files with no id are kept,
+         * unless they're tagged [UPD] or [DLC].
+         */
+        fun isSwitchAddOn(fileName: String): Boolean {
+            val titleId = SWITCH_TITLE_ID.find(fileName)?.groupValues?.get(1)
+            if (titleId != null) return !titleId.endsWith("000")
+            return SWITCH_ADD_ON_TAG.containsMatchIn(fileName)
+        }
 
         /** "Neon Drift (USA) [!].cue" -> "Neon Drift". */
         fun titleFromFileName(fileName: String): String {

@@ -39,13 +39,24 @@ ROMs/
 Track files listed in a `.cue` and discs listed in an `.m3u` are hidden, so
 each game shows up once.
 
+Switch games need to be single `.nsp` or `.xci` files (`.nro` for homebrew).
+Updates and DLC are hidden: DroidStation spots them by the title id in the
+file name (`[0100...800]`) or by an `[UPD]` / `[DLC]` tag. Install those in
+the emulator itself. Unpacked games (folders of `.nca` files) aren't listed.
+
 ## Playing games
 
 Select a game and press **A** (or tap it again) to start it.
 
-To choose the emulator for a system, press **Y** on one of its games (or
-press and hold it). The choice applies to every game of that system. The
-list shows the installed emulators DroidStation knows, plus **other apps**
+To choose an emulator, press **Y** on a game (or press and hold it). The
+picker has two tabs; switch between them with left/right or **L1** / **R1**:
+
+- **This game**: only this game uses your choice. Pick **Same as all ...
+  games** to undo it.
+- **All ... games**: every game of that system uses it, except games with
+  their own choice.
+
+The list shows the installed emulators DroidStation knows, plus **other apps**
 that can open files. Those get the game the way a file manager's "Open
 with" does, so some of them open their own menu instead of the game.
 
@@ -60,6 +71,7 @@ with" does, so some of them open their own menu instead of the game.
 | DS | melonDS, RetroArch (melonDS DS) |
 | 3DS | Azahar / Lime3DS, RetroArch (Citra) |
 | Dreamcast | Flycast, Redream, RetroArch (Flycast) |
+| Switch | Eden, Lemon, Kenji-NX |
 | N64 | RetroArch (Mupen64Plus-Next), M64Plus FZ |
 | NES, SNES, GB, GBC, GBA | RetroArch (FCEUmm, Snes9x, Gambatte, mGBA) |
 | Master System, Genesis, Game Gear, Sega CD | RetroArch (Genesis Plus GX) |
