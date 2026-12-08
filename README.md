@@ -17,7 +17,6 @@ emulator app).
 - Launches games into RetroArch cores or standalone emulators, with per-game emulator overrides
 - Downloads box art and screenshots for each game
 - Favorites, Recently Played and custom collections
-- Background music and themes
 
 ## Adding your games
 
@@ -130,20 +129,8 @@ the next time you download.
 - [x] Launching games in emulators
 - [x] Artwork (box art and screenshots)
 - [ ] Favorites, recents, collections
-- [ ] Game details, search, settings
-- [ ] Music, themes, polish
+- [ ] Search, settings
 - [ ] CI (GitHub Actions) and release APKs
-
-## Disclaimer
-
-DroidStation is an independent fan project. It is not affiliated with, endorsed
-by or connected to Sony Interactive Entertainment or any console maker.
-"PlayStation" and "PS5" are trademarks of their respective owners. The UI is
-*inspired by* modern console dashboards. No proprietary logos, fonts, icons or
-sounds are used.
-
-DroidStation does not include any games, ROMs or BIOS files. Use it only with
-games you legally own.
 
 ## License
 
