@@ -30,7 +30,11 @@ data class Game(
     val fileName: String,
     /** The ROM folder this game was found in (see [RomFolder]). */
     val folderUri: String,
-    // Filled in later by metadata scraping (see the README roadmap).
+    // Not filled in yet: the sample games in previews use them.
     val year: Int? = null,
     val description: String? = null,
+    /** Box art, as a file in the app's private storage (see artwork/ArtworkDownloader). Null = none yet. */
+    val coverPath: String? = null,
+    /** A screenshot or title screen for the home screen background, also a file. */
+    val backgroundPath: String? = null,
 )

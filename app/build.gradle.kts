@@ -79,6 +79,10 @@ dependencies {
     // DataStore: remembers settings, like the emulator picked for each system.
     implementation(libs.androidx.datastore.preferences)
 
+    // Coil loads images (downloaded box art) in the background, scales them
+    // to the size they're shown at, and keeps recent ones in memory.
+    implementation(libs.coil.compose)
+
     // platform(...) applies the BOM so Compose libs below get matching versions.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -92,4 +96,6 @@ dependencies {
     // testImplementation = only for the unit tests in src/test (run with
     // gradlew test). They run on the computer, not on a device.
     testImplementation(libs.junit)
+    // Android's org.json classes are empty stand-ins in unit tests; this is the real thing.
+    testImplementation(libs.json)
 }

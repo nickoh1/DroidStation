@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -31,6 +33,8 @@ import io.github.nickoh1.droidstation.R
 import io.github.nickoh1.droidstation.data.Game
 import io.github.nickoh1.droidstation.ui.theme.SurfaceGlass
 import io.github.nickoh1.droidstation.ui.theme.TextPrimary
+import coil.compose.AsyncImage
+import java.io.File
 
 /** How much bigger the selected tile gets. */
 const val SELECTED_TILE_SCALE = 1.15f
@@ -54,13 +58,26 @@ fun GameTile(
         modifier = modifier,
     ) {
         // Placeholder "cover art": the title on top of the game's gradient.
+        // It stays underneath the box art, so it shows while the picture
+        // loads, and for games without one.
         Text(
             text = game.title,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color = TextPrimary,
             textAlign = TextAlign.Center,
+            modifier = Modifier.padding(8.dp),
         )
+        if (game.coverPath != null) {
+            // The tile is square and most boxes are taller than wide, so
+            // Crop fills the tile and trims a little off the top and bottom.
+            AsyncImage(
+                model = File(game.coverPath),
+                contentDescription = game.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 
@@ -72,7 +89,7 @@ fun AddFolderTile(
     modifier: Modifier = Modifier,
 ) {
     TileFrame(background = SolidColor(SurfaceGlass), selected = selected, onClick = onClick, modifier = modifier) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(8.dp)) {
             Text(text = "+", style = MaterialTheme.typography.displaySmall, color = TextPrimary)
             Text(
                 text = stringResource(R.string.home_add_folder),
@@ -131,16 +148,15 @@ private fun TileFrame(
             // so a tile must never take focus. Tapping still works.
             .focusProperties { canFocus = false }
             // combinedClickable = clickable plus long-press (and double-tap) support.
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(8.dp),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
         content = content,
     )
 }
 
 /**
- * Color pairs for placeholder art, until real artwork arrives with metadata
- * scraping. Colors are 0xAARRGGBB.
+ * Color pairs for placeholder art, for games without downloaded artwork.
+ * Colors are 0xAARRGGBB.
  */
 private val PlaceholderArt = listOf(
     0xFF6A11CB to 0xFF2575FC,

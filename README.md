@@ -15,7 +15,7 @@ emulator app).
 - Full controller and D-pad navigation, with touch as a fallback
 - Library scanning: pick your ROM folders, and platforms are detected automatically from file types
 - Launches games into RetroArch cores or standalone emulators, with per-game emulator overrides
-- Downloads artwork and metadata for each game (cover, description, genre, release date)
+- Downloads box art and screenshots for each game
 - Favorites, Recently Played and custom collections
 - Background music and themes
 
@@ -81,6 +81,27 @@ For RetroArch, download the core first (Main Menu → Load Core → Download a
 Core) and give RetroArch storage access. RetroArch is only used for games
 on the device's own storage or an SD card, since it needs a real file path.
 
+## Artwork
+
+Press **Start** (or tap the gear at the top right) to open **Artwork**, then
+choose **Download artwork**. DroidStation downloads box art for the tiles and
+a screenshot for the home screen background, for every game that doesn't
+have box art yet. No account or key is needed.
+
+The pictures come from [libretro-thumbnails](https://github.com/libretro-thumbnails),
+the collection RetroArch uses. They're found by the game's standard name, so
+files named like `Game Title (USA).chd` work best; other names are matched to
+the closest version of the same game.
+
+Switch games get their eShop icon and key art from
+[titledb](https://github.com/blawar/titledb). They're found by the title id
+in the file name (`[0100F2C0115B6000]`), or else by the game's name. titledb
+is one big list (about 90 MB, less over the network since it's compressed),
+read while it downloads and not stored, so only download Switch art on Wi-Fi.
+
+Arcade games aren't covered yet. Games that weren't found are tried again
+the next time you download.
+
 ## Tech stack
 
 | Area | Choice |
@@ -89,6 +110,7 @@ on the device's own storage or an SD card, since it needs a real file path.
 | UI | Jetpack Compose + Material 3 |
 | Architecture | Single Activity, MVVM (ViewModel + repository) |
 | Database | Room (SQLite) |
+| Images | Coil |
 | Storage access | Storage Access Framework (no storage permission needed) |
 | Build | Gradle (Kotlin DSL) + version catalog |
 | Min Android | 8.0 (API 26) |
@@ -106,7 +128,7 @@ on the device's own storage or an SD card, since it needs a real file path.
 - [x] Controller / D-pad focus navigation
 - [x] ROM folder scanning + local database (Room)
 - [x] Launching games in emulators
-- [ ] Metadata and artwork scraping
+- [x] Artwork (box art and screenshots)
 - [ ] Favorites, recents, collections
 - [ ] Game details, search, settings
 - [ ] Music, themes, polish

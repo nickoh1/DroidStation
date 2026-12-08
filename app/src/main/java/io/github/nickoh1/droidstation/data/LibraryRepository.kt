@@ -34,6 +34,9 @@ class LibraryRepository(
     /** All games, kept up to date by the database. */
     val games: Flow<List<Game>> = gameDao.observeAll()
 
+    /** How many games have no box art yet. */
+    val gamesWithoutCoverCount: Flow<Int> = gameDao.observeWithoutCoverCount()
+
     /**
      * Remembers a folder the player picked in the system folder picker and
      * scans it.

@@ -35,9 +35,24 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
         onAddFolder = { folderPicker.launch(null) }, // null = start wherever the picker likes
         onLaunchGame = viewModel::onLaunchGame,
         onOpenEmulatorPicker = viewModel::onOpenEmulatorPicker,
+        onOpenArtworkPanel = viewModel::onOpenArtworkPanel,
         notice = state.launchProblem?.let { launchProblemText(it) },
-        // `?.let` turns "picker state or null" into "picker UI or null".
-        emulatorPicker = state.emulatorPicker?.let { picker ->
+        overlay = overlayFor(state, viewModel),
+    )
+}
+
+/**
+ * The panel to show over the home screen, or null for none. Only one is
+ * open at a time; the emulator picker wins if both somehow are.
+ *
+ * The return type is "a composable function, or null". Each branch hands
+ * back a small composable lambda that draws its panel.
+ */
+private fun overlayFor(state: HomeUiState, viewModel: HomeViewModel): (@Composable () -> Unit)? {
+    val picker = state.emulatorPicker
+    val panel = state.artworkPanel
+    return when {
+        picker != null -> {
             {
                 EmulatorPicker(
                     state = picker,
@@ -45,8 +60,19 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
                     onDismiss = viewModel::onCloseEmulatorPicker,
                 )
             }
-        },
-    )
+        }
+        panel != null -> {
+            {
+                ArtworkPanel(
+                    state = panel,
+                    onStart = viewModel::onStartArtworkDownload,
+                    onStop = viewModel::onStopArtworkDownload,
+                    onDismiss = viewModel::onCloseArtworkPanel,
+                )
+            }
+        }
+        else -> null
+    }
 }
 
 /** Turns a failed launch into a message for the player. */

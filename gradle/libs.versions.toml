@@ -13,6 +13,8 @@ composeBom = "2024.12.01"     # "Bill of Materials": keeps all Compose libs on m
 ksp = "2.1.0-1.0.29"          # Kotlin Symbol Processing: generates code at build time (Room uses it). Must match the Kotlin version.
 room = "2.7.1"                # Room: a typed, safe layer on top of Android's built-in SQLite database
 datastore = "1.1.1"           # DataStore: saves small settings (key -> value) to a file
+coil = "2.7.0"                # Coil: loads images into Compose (box art, backgrounds)
+json = "20240303"             # org.json for unit tests (Android only has it on devices)
 junit = "4.13.2"              # Unit tests that run on the computer, no device needed
 
 [libraries]
@@ -25,6 +27,8 @@ androidx-room-runtime = { group = "androidx.room", name = "room-runtime", versio
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+json = { group = "org.json", name = "json", version.ref = "json" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 # Compose libraries have no version here - the BOM supplies it.

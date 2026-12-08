@@ -10,7 +10,7 @@
     <string name="home_scanning">Scanning library…</string>
     <string name="home_add_folder">Add ROM folder</string>
     <string name="home_empty_title">Your library is empty</string>
-    <string name="home_game_buttons">A  Play     Y  Choose emulator</string>
+    <string name="home_game_buttons">A  Play     Y  Choose emulator     Start  Artwork</string>
     <string name="home_add_folder_hint">Pick the folder with your games. Systems are found from file types and from folder names like psx, ps2, snes or gba, so keep games for each system in their own folder.</string>
 
     <!-- Launching games. %1$s = system, e.g. "PS1"; %2$s = emulator names joined with launch_or. -->
@@ -35,4 +35,22 @@
     <!-- %1$s = the emulator Automatic would use, e.g. "NetherSX2". -->
     <string name="picker_automatic_with">Automatic (%1$s)</string>
     <string name="picker_other_apps">OTHER APPS: may open the app without starting the game</string>
+
+    <!-- Artwork panel -->
+    <string name="artwork_title">Artwork</string>
+    <!-- %1$d = games without box art, %2$d = all games. -->
+    <string name="artwork_missing">%1$d of %2$d games have no box art yet.</string>
+    <string name="artwork_all_done">Every game has box art.</string>
+    <!-- %1$d = current game number, %2$d = how many, %3$s = game title. -->
+    <string name="artwork_running">Looking up %1$d of %2$d: %3$s</string>
+    <!-- %1$d = games found, %2$d = games looked up. -->
+    <string name="artwork_finished">Found box art for %1$d of %2$d games.</string>
+    <string name="artwork_start">Download artwork</string>
+    <string name="artwork_stop">Stop</string>
+    <string name="artwork_close">Close</string>
+    <string name="artwork_reading_switch_list">Reading the Switch game list (a big download, this takes a minute)…</string>
+    <string name="artwork_credit">Box art and screenshots come from the libretro-thumbnails project, the same pictures RetroArch uses; games need their standard names, like \"Game Title (USA)\". Switch icons come from the eShop through titledb. Arcade games aren\'t covered yet.</string>
+    <string name="artwork_problem_switch_list">Couldn\'t download the Switch game list, so Switch games were skipped. Try again later.</string>
+    <string name="artwork_problem_connection">Couldn\'t reach GitHub, where the pictures are kept. Check the internet connection and try again.</string>
+    <string name="artwork_problem_limit">GitHub\'s hourly limit was reached, so only exact file names were matched. Try again in an hour for the rest.</string>
 </resources>

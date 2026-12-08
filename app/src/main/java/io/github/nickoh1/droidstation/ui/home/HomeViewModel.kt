@@ -11,6 +11,8 @@ import io.github.nickoh1.droidstation.DroidStationApp
 import io.github.nickoh1.droidstation.data.EmulatorSettings
 import io.github.nickoh1.droidstation.data.Game
 import io.github.nickoh1.droidstation.data.Platform
+import io.github.nickoh1.droidstation.data.artwork.ArtworkDownloader
+import io.github.nickoh1.droidstation.data.artwork.ArtworkProgress
 import io.github.nickoh1.droidstation.launch.EmulatorChoice
 import io.github.nickoh1.droidstation.data.LibraryRepository
 import io.github.nickoh1.droidstation.launch.GameLauncher
@@ -38,6 +40,15 @@ data class HomeUiState(
     val launchProblem: LaunchResult? = null,
     /** The open emulator picker, or null when it's closed. */
     val emulatorPicker: EmulatorPickerState? = null,
+    /** The open "Artwork" panel, or null when it's closed. */
+    val artworkPanel: ArtworkPanelState? = null,
+)
+
+/** What the "Artwork" panel shows. */
+data class ArtworkPanelState(
+    val gamesWithoutCover: Int,
+    val totalGames: Int,
+    val progress: ArtworkProgress,
 )
 
 /** Which games a choice in the emulator picker applies to. */
@@ -76,6 +87,7 @@ class HomeViewModel(
     private val repository: LibraryRepository,
     private val launcher: GameLauncher,
     private val settings: EmulatorSettings,
+    private val artworkDownloader: ArtworkDownloader,
 ) : ViewModel() {
 
     /** How many scans are running. A counter, because two can overlap. */
@@ -87,21 +99,30 @@ class HomeViewModel(
 
     private val emulatorPicker = MutableStateFlow<EmulatorPickerState?>(null)
 
+    private val artworkPanelOpen = MutableStateFlow(false)
+
+    /** The artwork panel's state while it's open (game counts and download progress), else null. */
+    private val artworkPanel =
+        combine(artworkPanelOpen, repository.games, repository.gamesWithoutCoverCount, artworkDownloader.progress) { open, games, missing, progress ->
+            if (open) ArtworkPanelState(gamesWithoutCover = missing, totalGames = games.size, progress = progress) else null
+        }
+
     /**
      * combine() merges flows: whenever any of them changes (games, scan
-     * count, launch problem, picker), it builds a new HomeUiState. stateIn() turns that into a
+     * count, launch problem, picker, artwork panel), it builds a new HomeUiState. stateIn() turns that into a
      * StateFlow, which always has a current value for the UI to show.
      * WhileSubscribed(5_000) stops listening to the database 5 seconds after
      * the UI goes away (e.g. app in background), but not during a quick rotation.
      */
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.games, runningScans, launchProblem, emulatorPicker) { games, scans, problem, picker ->
+        combine(repository.games, runningScans, launchProblem, emulatorPicker, artworkPanel) { games, scans, problem, picker, panel ->
             HomeUiState(
                 games = games,
                 isLoading = false,
                 isScanning = scans > 0,
                 launchProblem = problem,
                 emulatorPicker = picker,
+                artworkPanel = panel,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -166,6 +187,19 @@ class HomeViewModel(
         emulatorPicker.value = null
     }
 
+    fun onOpenArtworkPanel() {
+        artworkPanelOpen.value = true
+    }
+
+    /** Closes the panel. A running download keeps going in the background. */
+    fun onCloseArtworkPanel() {
+        artworkPanelOpen.value = false
+    }
+
+    fun onStartArtworkDownload() = artworkDownloader.start()
+
+    fun onStopArtworkDownload() = artworkDownloader.stop()
+
     /** Shows [problem] for a few seconds; null hides the current one. */
     private fun showLaunchProblem(problem: LaunchResult?) {
         hideProblemJob?.cancel()
@@ -204,7 +238,12 @@ class HomeViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as DroidStationApp
-                HomeViewModel(app.libraryRepository, app.gameLauncher, app.emulatorSettings)
+                HomeViewModel(
+                    app.libraryRepository,
+                    app.gameLauncher,
+                    app.emulatorSettings,
+                    app.artworkDownloader,
+                )
             }
         }
     }

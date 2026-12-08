@@ -1,6 +1,7 @@
 package io.github.nickoh1.droidstation.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -14,8 +15,20 @@ import io.github.nickoh1.droidstation.data.RomFolder
  *
  * `version` must go up every time a table changes. Room then needs a
  * migration that tells it how to update an existing player's database.
+ *
+ * Version history:
+ *  1. Games and ROM folders.
+ *  2. Artwork columns (coverPath, backgroundPath).
+ *
+ * An AutoMigration works out the changes by itself, by comparing the
+ * schema files in app/schemas (1.json, 2.json...). That works when columns
+ * are only added. Renaming or deleting one needs a hand-written migration.
  */
-@Database(entities = [Game::class, RomFolder::class], version = 1)
+@Database(
+    entities = [Game::class, RomFolder::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class LibraryDatabase : RoomDatabase() {
     // Room generates the code behind these abstract functions.
     abstract fun gameDao(): GameDao

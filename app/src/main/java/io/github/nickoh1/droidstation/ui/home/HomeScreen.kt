@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
@@ -46,6 +51,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -60,7 +66,9 @@ import io.github.nickoh1.droidstation.ui.theme.DroidStationTheme
 import io.github.nickoh1.droidstation.ui.theme.SurfaceGlass
 import io.github.nickoh1.droidstation.ui.theme.TextPrimary
 import io.github.nickoh1.droidstation.ui.theme.TextSecondary
+import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import java.io.File
 import java.util.Date
 
 private val TileSize = 120.dp
@@ -77,7 +85,8 @@ private val TileSize = 120.dp
  *   │  Short description...                     │     selected game
  *   └───────────────────────────────────────────┘
  *
- * The whole background takes the colors of the selected game.
+ * The whole background shows a screenshot of the selected game (or its
+ * colors, until artwork has been downloaded).
  *
  * This composable only draws what it's given and reports clicks through
  * callbacks ("stateless"), which is what lets @Preview show it with
@@ -91,15 +100,17 @@ fun HomeScreen(
     onAddFolder: () -> Unit,
     onLaunchGame: (Game) -> Unit,
     onOpenEmulatorPicker: (Game) -> Unit,
+    onOpenArtworkPanel: () -> Unit,
     modifier: Modifier = Modifier,
     /** A short message over the screen, e.g. why a game didn't start. */
     notice: String? = null,
     /**
-     * The emulator picker, drawn on top of everything when it's open. It's
-     * passed in as a composable "slot" so this screen doesn't need to know
-     * how the picker works.
+     * A panel drawn on top of everything, like the emulator picker or the
+     * artwork panel, or null when none is open. It's passed in as
+     * a composable "slot" so this screen doesn't need to know how the
+     * panels work.
      */
-    emulatorPicker: (@Composable () -> Unit)? = null,
+    overlay: (@Composable () -> Unit)? = null,
 ) {
     // The row is every game plus the "add folder" tile at the end, which
     // sits at index games.size.
@@ -122,9 +133,9 @@ fun HomeScreen(
 
     // Key events (D-pad, keyboard, controller buttons) only go to the
     // composable that has focus, so grab focus as soon as the screen appears.
-    // The picker takes focus while it's open, so take it back when it closes.
-    val pickerOpen = emulatorPicker != null
-    LaunchedEffect(pickerOpen) { if (!pickerOpen) focusRequester.requestFocus() }
+    // A panel takes focus while it's open, so take it back when it closes.
+    val overlayOpen = overlay != null
+    LaunchedEffect(overlayOpen) { if (!overlayOpen) focusRequester.requestFocus() }
 
     // Whenever the selection changes, slide the row so the selected game
     // sits at the left edge, like a console dashboard. If the user holds a
@@ -139,10 +150,14 @@ fun HomeScreen(
             // focusRequester must come BEFORE focusable() in the chain so
             // they apply to it.
             .onKeyEvent { event ->
-                // While the picker is open, keys it doesn't use bubble up to
+                // While a panel is open, keys it doesn't use bubble up to
                 // here (onKeyEvent also runs for keys from children). Ignore
-                // them, so the row doesn't move behind the picker.
-                if (pickerOpen) return@onKeyEvent false
+                // them, so the row doesn't move behind the panel.
+                if (overlayOpen) return@onKeyEvent false
+                if (event.key in MenuKeys) {
+                    if (event.type == KeyEventType.KeyUp) onOpenArtworkPanel()
+                    return@onKeyEvent true
+                }
                 if (event.key == Key.ButtonY) {
                     if (event.type == KeyEventType.KeyUp && selectedGame != null) onOpenEmulatorPicker(selectedGame)
                     return@onKeyEvent true
@@ -175,7 +190,11 @@ fun HomeScreen(
                 .systemBarsPadding()
                 .padding(vertical = 16.dp),
         ) {
-            TopBar(isScanning = isScanning, modifier = Modifier.padding(horizontal = 48.dp))
+            TopBar(
+                isScanning = isScanning,
+                onOpenArtworkPanel = onOpenArtworkPanel,
+                modifier = Modifier.padding(horizontal = 48.dp),
+            )
 
             // Takes up all free space, pushing the row and details down.
             Spacer(modifier = Modifier.weight(1f))
@@ -222,7 +241,7 @@ fun HomeScreen(
             }
         }
 
-        emulatorPicker?.invoke()
+        overlay?.invoke()
 
         if (notice != null) {
             Notice(
@@ -249,6 +268,9 @@ private fun Notice(text: String, modifier: Modifier = Modifier) {
             .padding(horizontal = 24.dp, vertical = 12.dp),
     )
 }
+
+/** Start / Menu: open the artwork panel. */
+private val MenuKeys = setOf(Key.ButtonStart, Key.Menu)
 
 /** A / Enter / D-pad center: the "confirm" buttons. */
 private val ConfirmKeys = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
@@ -293,7 +315,21 @@ private fun HomeBackground(game: Game?) {
         label = "homeBackground",
     ) { shownGame ->
         if (shownGame != null) {
-            Box(modifier = Modifier.fillMaxSize().background(gameArtBrush(shownGame)))
+            // The game's colors first, so there's something to see while
+            // the picture loads, and for games without one.
+            Box(modifier = Modifier.fillMaxSize().background(gameArtBrush(shownGame))) {
+                if (shownGame.backgroundPath != null) {
+                    // AsyncImage (from Coil) loads the file on a background
+                    // thread and draws it once it's ready. Crop fills the
+                    // whole screen, cutting off the edges that don't fit.
+                    AsyncImage(
+                        model = File(shownGame.backgroundPath),
+                        contentDescription = null, // decoration only
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
         }
     }
 
@@ -313,7 +349,7 @@ private fun HomeBackground(game: Game?) {
 }
 
 @Composable
-private fun TopBar(isScanning: Boolean, modifier: Modifier = Modifier) {
+private fun TopBar(isScanning: Boolean, onOpenArtworkPanel: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -334,6 +370,20 @@ private fun TopBar(isScanning: Boolean, modifier: Modifier = Modifier) {
         }
         Clock()
         Spacer(modifier = Modifier.width(16.dp))
+        // Touch way into the artwork panel (with a controller: Start).
+        Icon(
+            imageVector = Icons.Filled.Settings,
+            contentDescription = stringResource(R.string.artwork_title),
+            tint = TextPrimary,
+            modifier = Modifier
+                .clip(CircleShape)
+                // Like the tiles: the home screen keeps controller focus.
+                .focusProperties { canFocus = false }
+                .clickable(onClick = onOpenArtworkPanel)
+                .padding(6.dp)
+                .size(24.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
         ProfileAvatar()
     }
 }
@@ -400,7 +450,7 @@ private fun GameDetails(game: Game, modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            // Until metadata scraping exists, show the file name instead.
+            // Real games have no description, so they show the file name.
             text = game.description ?: game.fileName,
             style = MaterialTheme.typography.bodyLarge,
             color = TextSecondary,
@@ -448,6 +498,7 @@ private fun HomeScreenPreview() {
             onAddFolder = {},
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
+            onOpenArtworkPanel = {},
             notice = "No emulator for PS1 found. Install DuckStation or RetroArch.",
         )
     }
@@ -464,6 +515,7 @@ private fun EmptyHomeScreenPreview() {
             onAddFolder = {},
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
+            onOpenArtworkPanel = {},
         )
     }
 }

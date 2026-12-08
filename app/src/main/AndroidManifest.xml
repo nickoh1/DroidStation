@@ -12,6 +12,9 @@
     <!-- We support gamepads, but don't require one (phones can use touch). -->
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
+    <!-- Downloads box art and screenshots (libretro-thumbnails, and titledb for Switch). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!--
         Since Android 11, an app can't see which other apps are installed
         unless it lists them here ("package visibility"). These are the

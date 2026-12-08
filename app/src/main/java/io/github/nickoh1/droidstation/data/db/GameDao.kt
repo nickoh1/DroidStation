@@ -39,4 +39,23 @@ interface GameDao {
 
     @Query("DELETE FROM games WHERE folderUri = :folderUri")
     suspend fun deleteInFolder(folderUri: String)
+
+    /** Games with no box art yet, in the order they're shown. */
+    @Query("SELECT * FROM games WHERE coverPath IS NULL ORDER BY title COLLATE NOCASE, platform")
+    suspend fun gamesWithoutCover(): List<Game>
+
+    /** How many games have no box art, kept up to date like [observeAll]. */
+    @Query("SELECT COUNT(*) FROM games WHERE coverPath IS NULL")
+    fun observeWithoutCoverCount(): Flow<Int>
+
+    /** Every artwork file a game still points to. UNION joins both columns into one list. */
+    @Query(
+        "SELECT coverPath FROM games WHERE coverPath IS NOT NULL " +
+            "UNION SELECT backgroundPath FROM games WHERE backgroundPath IS NOT NULL",
+    )
+    suspend fun artworkPaths(): List<String>
+
+    /** Saves a game's artwork files. If the game was removed meanwhile (by a rescan), nothing happens. */
+    @Query("UPDATE games SET coverPath = :coverPath, backgroundPath = :backgroundPath WHERE id = :id")
+    suspend fun setArtwork(id: Long, coverPath: String?, backgroundPath: String?)
 }
