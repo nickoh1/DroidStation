@@ -1,6 +1,7 @@
 package io.github.nickoh1.droidstation.ui.home
 
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -100,6 +102,7 @@ fun HomeScreen(
     onAddFolder: () -> Unit,
     onLaunchGame: (Game) -> Unit,
     onOpenEmulatorPicker: (Game) -> Unit,
+    onToggleFavorite: (Game) -> Unit,
     onOpenArtworkPanel: () -> Unit,
     modifier: Modifier = Modifier,
     /** A short message over the screen, e.g. why a game didn't start. */
@@ -112,16 +115,49 @@ fun HomeScreen(
      */
     overlay: (@Composable () -> Unit)? = null,
 ) {
-    // The row is every game plus the "add folder" tile at the end, which
-    // sits at index games.size.
-    val tileCount = games.size + 1
+    // The tabs: Games, Favorites, then one per system in the library.
+    // remember(games) works it out again only when the library changes.
+    val tabs = remember(games) { homeTabs(games) }
 
-    // Which tile is selected. rememberSaveable keeps the value when the
-    // screen is rebuilt, e.g. after rotating the device. coerceAtMost keeps
-    // it valid if games disappear after a rescan.
-    var savedIndex by rememberSaveable { mutableIntStateOf(0) }
-    val selectedIndex = savedIndex.coerceAtMost(tileCount - 1)
-    val selectedGame = games.getOrNull(selectedIndex) // null = the "add folder" tile
+    // Which tab is open, saved as its key (see HomeTab.key) so it survives
+    // the screen being rebuilt, e.g. after rotating the device.
+    var tabKey by rememberSaveable { mutableStateOf(HomeTab.All.key) }
+    val tab = tabs.tabForKey(tabKey)
+    val tabIndex = tabs.indexOf(tab)
+    val shownGames = tab.gamesIn(games)
+
+    // On the Games tab the row ends with the "add folder" tile, which sits
+    // at index shownGames.size. The other tabs have no such tile.
+    val hasAddFolderTile = tab == HomeTab.All
+    val tileCount = shownGames.size + if (hasAddFolderTile) 1 else 0
+
+    // The selected tile of every tab, by tab key, so coming back to a tab
+    // lands on the game you left it on. A tab not in the map starts at 0.
+    var positions by rememberSaveable { mutableStateOf(mapOf<String, Int>()) }
+    // coerceIn keeps the index valid if games disappear (after a rescan,
+    // or un-favoriting one).
+    val selectedIndex = (positions[tab.key] ?: 0).coerceIn(0, maxOf(tileCount - 1, 0))
+    // null = the "add folder" tile, or nothing at all (no favorites yet).
+    val selectedGame = shownGames.getOrNull(selectedIndex)
+
+    /** Selects the tile at [index] in the open tab. */
+    fun select(index: Int) {
+        // `+` makes a new map with this one entry added or replaced.
+        positions = positions + (tab.key to index)
+    }
+
+    /** Starts [game]. */
+    fun launch(game: Game) {
+        onLaunchGame(game)
+        // On the Recent tab the game just played moves to the front, so
+        // follow it there; otherwise coming back would land on another game.
+        if (tab == HomeTab.Recent) select(0)
+    }
+
+    /** Opens another tab, at the game it was last left on. */
+    fun switchTab(newTab: HomeTab) {
+        tabKey = newTab.key
+    }
 
     // LazyListState remembers how far the row is scrolled. We start it at
     // the selected game, so after a rotation the row isn't reset to the start.
@@ -140,7 +176,10 @@ fun HomeScreen(
     // Whenever the selection changes, slide the row so the selected game
     // sits at the left edge, like a console dashboard. If the user holds a
     // direction, each new selection cancels the previous slide and starts a new one.
-    LaunchedEffect(selectedIndex) { listState.animateScrollToItem(selectedIndex) }
+    // The tab is a key too: after switching, the new row jumps to its own selection.
+    LaunchedEffect(tab, selectedIndex) {
+        if (tileCount > 0) listState.animateScrollToItem(selectedIndex)
+    }
 
     Box(
         modifier = modifier
@@ -162,19 +201,37 @@ fun HomeScreen(
                     if (event.type == KeyEventType.KeyUp && selectedGame != null) onOpenEmulatorPicker(selectedGame)
                     return@onKeyEvent true
                 }
+                if (event.key == Key.ButtonX) {
+                    if (event.type == KeyEventType.KeyUp && selectedGame != null) onToggleFavorite(selectedGame)
+                    return@onKeyEvent true
+                }
+                // L2 / R2 (the triggers): previous / next tab. They wrap
+                // around: R2 on the last system goes back to Games, and L2
+                // on Games goes to the last system. floorMod (instead of %)
+                // turns -1 into the last index rather than staying negative.
+                if (event.key == Key.ButtonL2 || event.key == Key.ButtonR2) {
+                    if (event.type == KeyEventType.KeyDown) {
+                        val step = if (event.key == Key.ButtonL2) -1 else 1
+                        switchTab(tabs[Math.floorMod(tabIndex + step, tabs.size)])
+                    }
+                    return@onKeyEvent true
+                }
                 if (event.key in ConfirmKeys) {
                     // We act when the button is released: acting on press
                     // would open the emulator (or folder picker), which
                     // would then get the "release" and might press
                     // something in its own menus.
                     if (event.type == KeyEventType.KeyUp && !isLoading) {
-                        if (selectedGame != null) onLaunchGame(selectedGame) else onAddFolder()
+                        when {
+                            selectedGame != null -> launch(selectedGame)
+                            hasAddFolderTile -> onAddFolder()
+                        }
                     }
                     return@onKeyEvent true
                 }
                 val newIndex = homeKeyToIndex(event, selectedIndex, tileCount)
                     ?: return@onKeyEvent false // not our key: let Android handle it (e.g. Back)
-                savedIndex = newIndex
+                select(newIndex)
                 true // "consumed": nobody else should react to this key
             }
             .focusRequester(focusRequester)
@@ -191,6 +248,9 @@ fun HomeScreen(
                 .padding(vertical = 16.dp),
         ) {
             TopBar(
+                tabs = tabs,
+                selectedTab = tabIndex,
+                onTabClick = ::switchTab,
                 isScanning = isScanning,
                 onOpenArtworkPanel = onOpenArtworkPanel,
                 modifier = Modifier.padding(horizontal = 48.dp),
@@ -208,35 +268,50 @@ fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
-                    itemsIndexed(games, key = { _, game -> game.id }) { index, game ->
+                    itemsIndexed(shownGames, key = { _, game -> game.id }) { index, game ->
                         GameTile(
                             game = game,
                             selected = index == selectedIndex,
                             // Touch: the first tap selects the game, the second starts it.
-                            onClick = { if (index == selectedIndex) onLaunchGame(game) else savedIndex = index },
+                            onClick = { if (index == selectedIndex) launch(game) else select(index) },
                             // Touch: press and hold a game to pick its system's emulator.
                             onLongClick = {
-                                savedIndex = index
+                                select(index)
                                 onOpenEmulatorPicker(game)
                             },
                             modifier = Modifier.width(TileSize),
                         )
                     }
-                    item(key = ADD_FOLDER_KEY) {
-                        AddFolderTile(
-                            selected = selectedGame == null,
-                            // Touch: the first tap selects the tile, the second opens the picker.
-                            onClick = { if (selectedGame == null) onAddFolder() else savedIndex = games.size },
-                            modifier = Modifier.width(TileSize),
-                        )
+                    if (hasAddFolderTile) {
+                        item(key = ADD_FOLDER_KEY) {
+                            AddFolderTile(
+                                selected = selectedGame == null,
+                                // Touch: the first tap selects the tile, the second opens the picker.
+                                onClick = { if (selectedGame == null) onAddFolder() else select(shownGames.size) },
+                                modifier = Modifier.width(TileSize),
+                            )
+                        }
                     }
                 }
 
                 val detailsModifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 16.dp)
-                if (selectedGame != null) {
-                    GameDetails(game = selectedGame, modifier = detailsModifier)
-                } else {
-                    AddFolderDetails(libraryEmpty = games.isEmpty(), modifier = detailsModifier)
+                when {
+                    selectedGame != null -> GameDetails(
+                        game = selectedGame,
+                        onToggleFavorite = { onToggleFavorite(selectedGame) },
+                        modifier = detailsModifier,
+                    )
+                    hasAddFolderTile -> AddFolderDetails(libraryEmpty = games.isEmpty(), modifier = detailsModifier)
+                    tab == HomeTab.Recent -> EmptyTabDetails(
+                        title = R.string.home_no_recent_title,
+                        hint = R.string.home_no_recent_hint,
+                        modifier = detailsModifier,
+                    )
+                    else -> EmptyTabDetails(
+                        title = R.string.home_no_favorites_title,
+                        hint = R.string.home_no_favorites_hint,
+                        modifier = detailsModifier,
+                    )
                 }
             }
         }
@@ -349,17 +424,34 @@ private fun HomeBackground(game: Game?) {
 }
 
 @Composable
-private fun TopBar(isScanning: Boolean, onOpenArtworkPanel: () -> Unit, modifier: Modifier = Modifier) {
+private fun TopBar(
+    tabs: List<HomeTab>,
+    selectedTab: Int,
+    onTabClick: (HomeTab) -> Unit,
+    isScanning: Boolean,
+    onOpenArtworkPanel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.home_tab_games),
-            style = MaterialTheme.typography.titleMedium,
-            color = TextPrimary,
-        )
-        Spacer(modifier = Modifier.weight(1f))
+        // "L2  Games  Favorites  PS2 ...  R2": the trigger hints sit on either
+        // side of the tabs. This inner Row takes all the space the clock and
+        // icons on the right don't need.
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            TabButtonHint(text = "L2")
+            TabStrip(
+                tabs = tabs,
+                selectedTab = selectedTab,
+                onTabClick = onTabClick,
+                // fill = false: only as wide as the tabs need (so R2 sits
+                // right after them), but never wider than the space left.
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            TabButtonHint(text = "R2")
+        }
+        Spacer(modifier = Modifier.width(16.dp))
         if (isScanning) {
             Text(
                 text = stringResource(R.string.home_scanning),
@@ -386,6 +478,71 @@ private fun TopBar(isScanning: Boolean, onOpenArtworkPanel: () -> Unit, modifier
         Spacer(modifier = Modifier.width(10.dp))
         ProfileAvatar()
     }
+}
+
+/**
+ * The tab names in a row that scrolls sideways when there are more
+ * systems than fit. The open tab is bright, the others dimmed.
+ */
+@Composable
+private fun TabStrip(
+    tabs: List<HomeTab>,
+    selectedTab: Int,
+    onTabClick: (HomeTab) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val stripState = rememberLazyListState()
+
+    // Keep the open tab in view. If it's already fully on screen, leave the
+    // strip alone (so it doesn't jump around); otherwise scroll so it's
+    // shown with the tab before it, for a hint of where you came from.
+    LaunchedEffect(selectedTab) {
+        val layout = stripState.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == selectedTab }
+        val fullyVisible = item != null &&
+            item.offset >= layout.viewportStartOffset &&
+            item.offset + item.size <= layout.viewportEndOffset
+        if (!fullyVisible) stripState.animateScrollToItem(maxOf(selectedTab - 1, 0))
+    }
+
+    LazyRow(state = stripState, modifier = modifier) {
+        itemsIndexed(tabs, key = { _, tab -> tab.key }) { index, tab ->
+            Text(
+                text = tabLabel(tab),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (index == selectedTab) TextPrimary else TextSecondary,
+                maxLines = 1,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .focusProperties { canFocus = false }
+                    .clickable { onTabClick(tab) } // touch
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}
+
+/** The name shown for a tab: "Games", "Favorites", or a system like "PS2". */
+@Composable
+private fun tabLabel(tab: HomeTab): String = when (tab) {
+    HomeTab.All -> stringResource(R.string.home_tab_games)
+    HomeTab.Recent -> stringResource(R.string.home_tab_recent)
+    HomeTab.Favorites -> stringResource(R.string.home_tab_favorites)
+    is HomeTab.System -> tab.platform.shortName
+}
+
+/** A small controller-button label next to the tabs, like "L2". */
+@Composable
+private fun TabButtonHint(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = TextSecondary,
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(SurfaceGlass)
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
 }
 
 /** Shows the current time and updates itself at the start of every minute. */
@@ -434,13 +591,32 @@ private fun ProfileAvatar() {
 }
 
 @Composable
-private fun GameDetails(game: Game, modifier: Modifier = Modifier) {
+private fun GameDetails(game: Game, onToggleFavorite: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
-        Text(
-            text = game.title,
-            style = MaterialTheme.typography.displaySmall,
-            color = TextPrimary,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = game.title,
+                style = MaterialTheme.typography.displaySmall,
+                color = TextPrimary,
+                // weight(1f, fill = false): a long title takes the free space
+                // but still leaves room for the star after it.
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            // A gold star for favorites, a faint one otherwise.
+            // Tapping it is the touch way to do what X does.
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = stringResource(R.string.home_favorite),
+                tint = if (game.isFavorite) FavoriteGold else TextSecondary.copy(alpha = 0.4f),
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .focusProperties { canFocus = false }
+                    .clickable(onClick = onToggleFavorite)
+                    .padding(6.dp)
+                    .size(28.dp),
+            )
+        }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             // listOfNotNull drops the year if we don't know it yet: "PS1 · 1998" or just "PS1".
@@ -485,6 +661,29 @@ private fun AddFolderDetails(libraryEmpty: Boolean, modifier: Modifier = Modifie
     }
 }
 
+/**
+ * Shown on the Recent or Favorites tab while it's empty. [title] and [hint]
+ * are string resource ids (R.string...); @StringRes lets Android Studio
+ * warn if something else is passed by mistake.
+ */
+@Composable
+private fun EmptyTabDetails(@StringRes title: Int, @StringRes hint: Int, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.displaySmall,
+            color = TextPrimary,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(hint),
+            style = MaterialTheme.typography.bodyLarge,
+            color = TextSecondary,
+            modifier = Modifier.widthIn(max = 480.dp),
+        )
+    }
+}
+
 // @Preview draws this composable in Android Studio's design pane without
 // running the app. The size matches a landscape handheld screen.
 @Preview(widthDp = 860, heightDp = 400, showBackground = true, backgroundColor = 0xFF000000)
@@ -498,6 +697,7 @@ private fun HomeScreenPreview() {
             onAddFolder = {},
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
+            onToggleFavorite = {},
             onOpenArtworkPanel = {},
             notice = "No emulator for PS1 found. Install DuckStation or RetroArch.",
         )
@@ -515,6 +715,7 @@ private fun EmptyHomeScreenPreview() {
             onAddFolder = {},
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
+            onToggleFavorite = {},
             onOpenArtworkPanel = {},
         )
     }

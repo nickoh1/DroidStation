@@ -21,8 +21,8 @@ object SampleGames {
         )
 
     val games: List<Game> = listOf(
-        sample(1, "Neon Drift", Platform.PS1, 1998, "Race hover-cars through a city that never sleeps."),
-        sample(2, "Moss Knight", Platform.SNES, 1994, "A tiny knight explores a forest kingdom full of secrets."),
+        sample(1, "Neon Drift", Platform.PS1, 1998, "Race hover-cars through a city that never sleeps.").copy(lastPlayedAt = 1_765_000_000_000),
+        sample(2, "Moss Knight", Platform.SNES, 1994, "A tiny knight explores a forest kingdom full of secrets.").copy(isFavorite = true),
         sample(3, "Ember Crown", Platform.GBA, 2003, "Turn-based tactics in a kingdom split by a burning war."),
         sample(4, "Deep Signal", Platform.N64, 1999, "Pilot a lone submarine toward a strange sound on the ocean floor."),
         sample(5, "Sunset Rally", Platform.DREAMCAST, 2000, "Arcade rally racing along the coast at golden hour."),

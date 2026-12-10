@@ -1,5 +1,6 @@
 package io.github.nickoh1.droidstation.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -37,4 +38,16 @@ data class Game(
     val coverPath: String? = null,
     /** A screenshot or title screen for the home screen background, also a file. */
     val backgroundPath: String? = null,
+    /**
+     * Marked as a favorite by the player (X on the home screen).
+     * defaultValue tells SQLite what to put in this column for games that
+     * were already in the database before the column existed: "0" = false.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val isFavorite: Boolean = false,
+    /**
+     * When the game was last started, in milliseconds since 1970 (what
+     * System.currentTimeMillis() gives). Null = never played from DroidStation.
+     */
+    val lastPlayedAt: Long? = null,
 )

@@ -145,8 +145,15 @@ class HomeViewModel(
             val choices = listOf(settings.choiceFor(game), settings.choiceFor(game.platform))
             // Checking installed apps asks the system, so do it off the main thread.
             val result = withContext(Dispatchers.IO) { launcher.launch(game, choices) }
+            // Only a game that really started counts as played.
+            if (result is LaunchResult.Launched) repository.markPlayed(game)
             showLaunchProblem(result.takeUnless { it is LaunchResult.Launched })
         }
+    }
+
+    /** Adds [game] to the favorites, or takes it out if it's already there. */
+    fun onToggleFavorite(game: Game) {
+        viewModelScope.launch { repository.setFavorite(game, !game.isFavorite) }
     }
 
     /** Opens the emulator picker for [game] and its system. */

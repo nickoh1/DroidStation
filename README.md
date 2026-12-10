@@ -16,7 +16,7 @@ emulator app).
 - Library scanning: pick your ROM folders, and platforms are detected automatically from file types
 - Launches games into RetroArch cores or standalone emulators, with per-game emulator overrides
 - Downloads box art and screenshots for each game
-- Favorites, Recently Played and custom collections
+- Favorites, Recently Played and a tab for each system
 
 ## Adding your games
 
@@ -80,6 +80,19 @@ For RetroArch, download the core first (Main Menu → Load Core → Download a
 Core) and give RetroArch storage access. RetroArch is only used for games
 on the device's own storage or an SD card, since it needs a real file path.
 
+## Browsing
+
+The top bar has tabs; press **L2** / **R2** (or tap a tab) to switch. They
+wrap around, so R2 on the last tab goes back to the first.
+
+- **Games**: everything, with the **+ Add ROM folder** tile at the end.
+- **Recent**: the last 10 games you started, newest first.
+- **Favorites**: press **X** on a game (or tap the star next to its name) to
+  add it or take it out again. Favorites get a gold star on their tile.
+- **One tab per system** (PS2, Switch...), for each system you have games for.
+
+Each tab remembers the game you left it on.
+
 ## Artwork
 
 Press **Start** (or tap the gear at the top right) to open **Artwork**, then
@@ -128,7 +141,7 @@ the next time you download.
 - [x] ROM folder scanning + local database (Room)
 - [x] Launching games in emulators
 - [x] Artwork (box art and screenshots)
-- [ ] Favorites, recents, collections
+- [x] Favorites, recents, collections
 - [ ] Search, settings
 - [ ] CI (GitHub Actions) and release APKs
 

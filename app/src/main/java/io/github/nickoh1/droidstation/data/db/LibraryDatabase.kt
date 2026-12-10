@@ -19,6 +19,8 @@ import io.github.nickoh1.droidstation.data.RomFolder
  * Version history:
  *  1. Games and ROM folders.
  *  2. Artwork columns (coverPath, backgroundPath).
+ *  3. Favorites (isFavorite).
+ *  4. Recently played (lastPlayedAt).
  *
  * An AutoMigration works out the changes by itself, by comparing the
  * schema files in app/schemas (1.json, 2.json...). That works when columns
@@ -26,8 +28,12 @@ import io.github.nickoh1.droidstation.data.RomFolder
  */
 @Database(
     entities = [Game::class, RomFolder::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class LibraryDatabase : RoomDatabase() {
     // Room generates the code behind these abstract functions.

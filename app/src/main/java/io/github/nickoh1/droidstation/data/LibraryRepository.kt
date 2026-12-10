@@ -37,6 +37,12 @@ class LibraryRepository(
     /** How many games have no box art yet. */
     val gamesWithoutCoverCount: Flow<Int> = gameDao.observeWithoutCoverCount()
 
+    /** Adds [game] to the favorites, or takes it out again. */
+    suspend fun setFavorite(game: Game, favorite: Boolean) = gameDao.setFavorite(game.id, favorite)
+
+    /** Notes that [game] was just started, which moves it to the front of the Recent tab. */
+    suspend fun markPlayed(game: Game) = gameDao.setLastPlayed(game.id, System.currentTimeMillis())
+
     /**
      * Remembers a folder the player picked in the system folder picker and
      * scans it.

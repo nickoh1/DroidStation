@@ -58,4 +58,12 @@ interface GameDao {
     /** Saves a game's artwork files. If the game was removed meanwhile (by a rescan), nothing happens. */
     @Query("UPDATE games SET coverPath = :coverPath, backgroundPath = :backgroundPath WHERE id = :id")
     suspend fun setArtwork(id: Long, coverPath: String?, backgroundPath: String?)
+
+    /** Marks a game as a favorite, or not. A rescan keeps this, because known games keep their row. */
+    @Query("UPDATE games SET isFavorite = :favorite WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorite: Boolean)
+
+    /** Remembers when a game was last started, for the Recent tab. */
+    @Query("UPDATE games SET lastPlayedAt = :time WHERE id = :id")
+    suspend fun setLastPlayed(id: Long, time: Long)
 }

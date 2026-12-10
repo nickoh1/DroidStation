@@ -11,6 +11,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.nickoh1.droidstation.R
 import io.github.nickoh1.droidstation.data.Game
+import io.github.nickoh1.droidstation.ui.theme.DeepSpace
 import io.github.nickoh1.droidstation.ui.theme.SurfaceGlass
 import io.github.nickoh1.droidstation.ui.theme.TextPrimary
 import coil.compose.AsyncImage
@@ -78,8 +84,27 @@ fun GameTile(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+        if (game.isFavorite) {
+            // Inside a Box, align() places one child in a corner. A dark
+            // circle behind the star keeps it visible on bright box art.
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = stringResource(R.string.home_favorite),
+                tint = FavoriteGold,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .clip(CircleShape)
+                    .background(DeepSpace.copy(alpha = 0.6f))
+                    .padding(3.dp)
+                    .size(16.dp),
+            )
+        }
     }
 }
+
+/** The star color for favorites. */
+val FavoriteGold = Color(0xFFFFC83D)
 
 /** The "+" tile at the end of the row that opens the folder picker. */
 @Composable

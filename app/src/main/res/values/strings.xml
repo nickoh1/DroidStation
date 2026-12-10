@@ -6,11 +6,18 @@
 
     <!-- Home screen -->
     <string name="home_tab_games">Games</string>
+    <string name="home_tab_recent">Recent</string>
+    <string name="home_tab_favorites">Favorites</string>
+    <string name="home_favorite">Favorite</string>
+    <string name="home_no_recent_title">Nothing played yet</string>
+    <string name="home_no_recent_hint">Games you start show up here, newest first.</string>
+    <string name="home_no_favorites_title">No favorites yet</string>
+    <string name="home_no_favorites_hint">Press X on a game (or tap the star next to its name) to add it here. Press L2 to go back.</string>
     <string name="home_profile">Player</string>
     <string name="home_scanning">Scanning library…</string>
     <string name="home_add_folder">Add ROM folder</string>
     <string name="home_empty_title">Your library is empty</string>
-    <string name="home_game_buttons">A  Play     Y  Choose emulator     Start  Artwork</string>
+    <string name="home_game_buttons">A  Play     X  Favorite     Y  Choose emulator     Start  Artwork</string>
     <string name="home_add_folder_hint">Pick the folder with your games. Systems are found from file types and from folder names like psx, ps2, snes or gba, so keep games for each system in their own folder.</string>
 
     <!-- Launching games. %1$s = system, e.g. "PS1"; %2$s = emulator names joined with launch_or. -->

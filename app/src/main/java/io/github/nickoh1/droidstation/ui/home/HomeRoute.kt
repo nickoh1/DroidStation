@@ -35,6 +35,7 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
         onAddFolder = { folderPicker.launch(null) }, // null = start wherever the picker likes
         onLaunchGame = viewModel::onLaunchGame,
         onOpenEmulatorPicker = viewModel::onOpenEmulatorPicker,
+        onToggleFavorite = viewModel::onToggleFavorite,
         onOpenArtworkPanel = viewModel::onOpenArtworkPanel,
         notice = state.launchProblem?.let { launchProblemText(it) },
         overlay = overlayFor(state, viewModel),
