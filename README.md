@@ -7,9 +7,9 @@ library with a controller from a "next-gen console" style home screen, then
 launch each game straight into the right emulator (RetroArch or a standalone
 emulator app).
 
-> **Status:** early development. See the [roadmap](#roadmap).
+> **Status:** every feature on the [roadmap](#roadmap) is done. Get the latest APK from [Releases](https://github.com/nickoh1/DroidStation/releases).
 
-## Features (planned)
+## Features
 
 - Console-style home screen with a large background image, a row of game tiles and a focus animation
 - Full controller and D-pad navigation, with touch as a fallback
