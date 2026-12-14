@@ -19,6 +19,13 @@ emulator app).
 - Favorites, Recently Played and a tab for each system
 - Search by name, and settings for your ROM folders
 
+## Download
+
+Get the APK from the [Releases](https://github.com/nickoh1/DroidStation/releases)
+page and open it on your device to install it (allow installing from that
+app when Android asks). New versions install over the old one and keep
+your library.
+
 ## Adding your games
 
 Select the **+ Add ROM folder** tile at the end of the row and pick the folder
@@ -153,6 +160,12 @@ the next time you download.
 2. Clone this repo and open the folder in Android Studio.
 3. Wait for Gradle sync to finish, then press **Run** with a device or emulator connected.
 
+Every push to `main` is built and tested by GitHub Actions; the debug APK
+is kept for a week under the run's **Artifacts**. Pushing a version tag
+(`git tag v0.2.0 && git push origin v0.2.0`) builds a signed APK and
+publishes it as a release; see `.github/workflows/release.yml` for the
+signing secrets it needs.
+
 ## Roadmap
 
 - [x] Project setup and app theme
@@ -163,7 +176,7 @@ the next time you download.
 - [x] Artwork (box art and screenshots)
 - [x] Favorites, recents, collections
 - [x] Search, settings
-- [ ] CI (GitHub Actions) and release APKs
+- [x] CI (GitHub Actions) and release APKs
 
 ## License
 

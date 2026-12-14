@@ -1,0 +1,33 @@
+# Builds the app and runs the unit tests on every push to main and every
+# pull request, so a broken build shows up as a red cross on GitHub.
+# The debug APK is kept for a week under the run's "Artifacts".
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The project targets Java 17 (see compileOptions in app/build.gradle.kts).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Caches Gradle's downloads between runs, so builds after the first are faster.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and build the debug APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DroidStation-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7

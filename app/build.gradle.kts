@@ -9,6 +9,9 @@ plugins {
     alias(libs.plugins.ksp)                 // runs Room's code generator
 }
 
+/** The app version: from -PappVersion=1.2.3 if given, else the default here. */
+val appVersion: String = (findProperty("appVersion") as String?) ?: "0.1.0"
+
 android {
     // The package that holds our Kotlin code + generated R class.
     namespace = "io.github.nickoh1.droidstation"
@@ -26,13 +29,40 @@ android {
         minSdk = 26
         targetSdk = 35
 
-        versionCode = 1        // internal number, must go up with every release
-        versionName = "0.1.0"  // what users see
+        // versionName is what users see; versionCode is Android's internal
+        // number, which must go up with every release so updates install.
+        // A release build gets its version from the git tag (v0.2.0 ->
+        // -PappVersion=0.2.0, see .github/workflows/release.yml); everything
+        // else uses the default below. 0.2.0 becomes code 200, 1.10.3
+        // becomes 11003, so the code always goes up with the version.
+        versionName = appVersion
+        versionCode = appVersion.split(".").map { it.toInt() }.let { (major, minor, patch) ->
+            major * 10_000 + minor * 100 + patch
+        }
+    }
+
+    // The key that signs release APKs. Android only installs signed apps,
+    // and only lets an update replace an app signed with the SAME key, so
+    // this key must never change or get lost. It's never in the repo: the
+    // release workflow puts it in these environment variables from GitHub
+    // secrets. Without them, the release APK is built unsigned.
+    val keystoreFile = System.getenv("DROIDSTATION_KEYSTORE")
+    if (keystoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("DROIDSTATION_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DROIDSTATION_KEY_ALIAS")
+                keyPassword = System.getenv("DROIDSTATION_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            // Code shrinking off for now; we'll turn it on when we make releases.
+            if (keystoreFile != null) signingConfig = signingConfigs.getByName("release")
+            // Code shrinking (R8) off: it makes the APK smaller but can break
+            // code that's looked up by name at runtime, like Room's.
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
