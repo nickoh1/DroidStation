@@ -17,6 +17,7 @@ emulator app).
 - Launches games into RetroArch cores or standalone emulators, with per-game emulator overrides
 - Downloads box art and screenshots for each game
 - Favorites, Recently Played and a tab for each system
+- Search by name, and settings for your ROM folders
 
 ## Adding your games
 
@@ -93,10 +94,29 @@ wrap around, so R2 on the last tab goes back to the first.
 
 Each tab remembers the game you left it on.
 
+## Search
+
+Press **Select** (or tap the magnifier at the top right) and type part of a
+game's name. Results come from the whole library as you type. Words can be
+in any order and each word only needs to start a word of the title, so
+`mar ka` finds *Mario Kart 8*. Case and accents don't matter.
+
+Press **A**, **Down** or the keyboard's search key to go to the results.
+**Select** or **Up** goes back to typing, and **B** closes the search.
+
+## Settings
+
+Press **Start** (or tap the gear at the top right) to open **Settings**:
+
+- **ROM folders**: the folders you added. **Add folder** adds another,
+  **Rescan** picks up games copied over while the app was open, and
+  **Remove** (press it twice) takes a folder's games out of the library.
+  The files themselves stay where they are.
+- **Artwork**: see below.
+
 ## Artwork
 
-Press **Start** (or tap the gear at the top right) to open **Artwork**, then
-choose **Download artwork**. DroidStation downloads box art for the tiles and
+Open **Settings** and choose **Download artwork**. DroidStation downloads box art for the tiles and
 a screenshot for the home screen background, for every game that doesn't
 have box art yet. No account or key is needed.
 
@@ -142,7 +162,7 @@ the next time you download.
 - [x] Launching games in emulators
 - [x] Artwork (box art and screenshots)
 - [x] Favorites, recents, collections
-- [ ] Search, settings
+- [x] Search, settings
 - [ ] CI (GitHub Actions) and release APKs
 
 ## License

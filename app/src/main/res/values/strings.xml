@@ -17,7 +17,9 @@
     <string name="home_scanning">Scanning library…</string>
     <string name="home_add_folder">Add ROM folder</string>
     <string name="home_empty_title">Your library is empty</string>
-    <string name="home_game_buttons">A  Play     X  Favorite     Y  Choose emulator     Start  Artwork</string>
+    <string name="home_game_buttons">A  Play     X  Favorite     Y  Choose emulator     Select  Search     Start  Settings</string>
+    <string name="home_no_results_title">No games found</string>
+    <string name="home_no_results_hint">Press Select or Up to change the search, B to close it.</string>
     <string name="home_add_folder_hint">Pick the folder with your games. Systems are found from file types and from folder names like psx, ps2, snes or gba, so keep games for each system in their own folder.</string>
 
     <!-- Launching games. %1$s = system, e.g. "PS1"; %2$s = emulator names joined with launch_or. -->
@@ -43,7 +45,23 @@
     <string name="picker_automatic_with">Automatic (%1$s)</string>
     <string name="picker_other_apps">OTHER APPS: may open the app without starting the game</string>
 
-    <!-- Artwork panel -->
+    <!-- Search box -->
+    <string name="search_title">Search</string>
+    <string name="search_hint">Search games</string>
+    <string name="search_close_hint">B  Close</string>
+
+    <!-- Settings panel -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_folders">ROM folders</string>
+    <string name="settings_no_folders">No folders yet. Add the folder with your games.</string>
+    <string name="settings_add_folder">Add folder</string>
+    <string name="settings_rescan">Rescan</string>
+    <string name="settings_remove">Remove</string>
+    <string name="settings_remove_confirm">Press again to remove</string>
+    <string name="settings_remove_warning">Its games leave the library, with their favorites. The files stay.</string>
+    <string name="settings_close">Close</string>
+
+    <!-- Artwork, in the settings panel -->
     <string name="artwork_title">Artwork</string>
     <!-- %1$d = games without box art, %2$d = all games. -->
     <string name="artwork_missing">%1$d of %2$d games have no box art yet.</string>
@@ -54,7 +72,6 @@
     <string name="artwork_finished">Found box art for %1$d of %2$d games.</string>
     <string name="artwork_start">Download artwork</string>
     <string name="artwork_stop">Stop</string>
-    <string name="artwork_close">Close</string>
     <string name="artwork_reading_switch_list">Reading the Switch game list (a big download, this takes a minute)…</string>
     <string name="artwork_credit">Box art and screenshots come from the libretro-thumbnails project, the same pictures RetroArch uses; games need their standard names, like \"Game Title (USA)\". Switch icons come from the eShop through titledb. Arcade games aren\'t covered yet.</string>
     <string name="artwork_problem_switch_list">Couldn\'t download the Switch game list, so Switch games were skipped. Try again later.</string>

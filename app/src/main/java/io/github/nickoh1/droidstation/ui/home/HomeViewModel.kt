@@ -11,6 +11,7 @@ import io.github.nickoh1.droidstation.DroidStationApp
 import io.github.nickoh1.droidstation.data.EmulatorSettings
 import io.github.nickoh1.droidstation.data.Game
 import io.github.nickoh1.droidstation.data.Platform
+import io.github.nickoh1.droidstation.data.RomFolder
 import io.github.nickoh1.droidstation.data.artwork.ArtworkDownloader
 import io.github.nickoh1.droidstation.data.artwork.ArtworkProgress
 import io.github.nickoh1.droidstation.launch.EmulatorChoice
@@ -40,12 +41,13 @@ data class HomeUiState(
     val launchProblem: LaunchResult? = null,
     /** The open emulator picker, or null when it's closed. */
     val emulatorPicker: EmulatorPickerState? = null,
-    /** The open "Artwork" panel, or null when it's closed. */
-    val artworkPanel: ArtworkPanelState? = null,
+    /** The open settings panel, or null when it's closed. */
+    val settingsPanel: SettingsPanelState? = null,
 )
 
-/** What the "Artwork" panel shows. */
-data class ArtworkPanelState(
+/** What the settings panel shows. */
+data class SettingsPanelState(
+    val folders: List<RomFolder>,
     val gamesWithoutCover: Int,
     val totalGames: Int,
     val progress: ArtworkProgress,
@@ -99,30 +101,40 @@ class HomeViewModel(
 
     private val emulatorPicker = MutableStateFlow<EmulatorPickerState?>(null)
 
-    private val artworkPanelOpen = MutableStateFlow(false)
+    private val settingsPanelOpen = MutableStateFlow(false)
 
-    /** The artwork panel's state while it's open (game counts and download progress), else null. */
-    private val artworkPanel =
-        combine(artworkPanelOpen, repository.games, repository.gamesWithoutCoverCount, artworkDownloader.progress) { open, games, missing, progress ->
-            if (open) ArtworkPanelState(gamesWithoutCover = missing, totalGames = games.size, progress = progress) else null
+    /** The settings panel's state while it's open (folders, game counts and download progress), else null. */
+    private val settingsPanel =
+        combine(
+            settingsPanelOpen,
+            repository.folders,
+            repository.games,
+            repository.gamesWithoutCoverCount,
+            artworkDownloader.progress,
+        ) { open, folders, games, missing, progress ->
+            if (open) {
+                SettingsPanelState(folders = folders, gamesWithoutCover = missing, totalGames = games.size, progress = progress)
+            } else {
+                null
+            }
         }
 
     /**
      * combine() merges flows: whenever any of them changes (games, scan
-     * count, launch problem, picker, artwork panel), it builds a new HomeUiState. stateIn() turns that into a
+     * count, launch problem, picker, settings panel), it builds a new HomeUiState. stateIn() turns that into a
      * StateFlow, which always has a current value for the UI to show.
      * WhileSubscribed(5_000) stops listening to the database 5 seconds after
      * the UI goes away (e.g. app in background), but not during a quick rotation.
      */
     val uiState: StateFlow<HomeUiState> =
-        combine(repository.games, runningScans, launchProblem, emulatorPicker, artworkPanel) { games, scans, problem, picker, panel ->
+        combine(repository.games, runningScans, launchProblem, emulatorPicker, settingsPanel) { games, scans, problem, picker, panel ->
             HomeUiState(
                 games = games,
                 isLoading = false,
                 isScanning = scans > 0,
                 launchProblem = problem,
                 emulatorPicker = picker,
-                artworkPanel = panel,
+                settingsPanel = panel,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -194,14 +206,20 @@ class HomeViewModel(
         emulatorPicker.value = null
     }
 
-    fun onOpenArtworkPanel() {
-        artworkPanelOpen.value = true
+    fun onOpenSettings() {
+        settingsPanelOpen.value = true
     }
 
     /** Closes the panel. A running download keeps going in the background. */
-    fun onCloseArtworkPanel() {
-        artworkPanelOpen.value = false
+    fun onCloseSettings() {
+        settingsPanelOpen.value = false
     }
+
+    /** Scans every folder again, e.g. after copying games over while the app was open. */
+    fun onRescan() = scan { repository.rescanAll() }
+
+    /** Forgets [folder] and its games. The files themselves stay. */
+    fun onRemoveFolder(folder: RomFolder) = scan { repository.removeFolder(folder) }
 
     fun onStartArtworkDownload() = artworkDownloader.start()
 

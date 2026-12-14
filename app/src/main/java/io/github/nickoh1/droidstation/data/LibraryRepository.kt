@@ -34,6 +34,9 @@ class LibraryRepository(
     /** All games, kept up to date by the database. */
     val games: Flow<List<Game>> = gameDao.observeAll()
 
+    /** The ROM folders the player picked, for the settings panel. */
+    val folders: Flow<List<RomFolder>> = folderDao.observeAll()
+
     /** How many games have no box art yet. */
     val gamesWithoutCoverCount: Flow<Int> = gameDao.observeWithoutCoverCount()
 
@@ -55,6 +58,22 @@ class LibraryRepository(
         val folder = RomFolder(uri = treeUri.toString(), name = folderName(treeUri))
         folderDao.insert(folder)
         scanLock.withLock { scanFolder(folder) }
+    }
+
+    /**
+     * Forgets [folder] and its games (with their favorites and play dates),
+     * and gives back our access to it. The files themselves aren't touched.
+     * Their box art is deleted with the next artwork download.
+     */
+    suspend fun removeFolder(folder: RomFolder) = scanLock.withLock {
+        database.withTransaction {
+            gameDao.deleteInFolder(folder.uri)
+            folderDao.delete(folder.uri)
+        }
+        // runCatching: if Android already took the access away, there's nothing to give back.
+        runCatching {
+            resolver.releasePersistableUriPermission(Uri.parse(folder.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
     }
 
     /** Scans every saved folder again, picking up added and deleted games. */

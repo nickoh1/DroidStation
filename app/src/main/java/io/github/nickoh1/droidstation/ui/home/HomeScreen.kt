@@ -1,12 +1,16 @@
 package io.github.nickoh1.droidstation.ui.home
 
 import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
@@ -46,18 +51,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.nickoh1.droidstation.R
@@ -79,7 +90,7 @@ private val TileSize = 120.dp
  * The console-style home screen:
  *
  *   ┌───────────────────────────────────────────┐
- *   │ Games                        12:30  (P)   │  <- top bar
+ *   │ Games                     12:30 🔍 ⚙ (P)  │  <- top bar (tabs, or the search box)
  *   │                                           │
  *   │  [■] [■] [■] [■] [■] [+]                  │  <- game row, then "add folder"
  *   │  Game Title                               │
@@ -103,13 +114,13 @@ fun HomeScreen(
     onLaunchGame: (Game) -> Unit,
     onOpenEmulatorPicker: (Game) -> Unit,
     onToggleFavorite: (Game) -> Unit,
-    onOpenArtworkPanel: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     /** A short message over the screen, e.g. why a game didn't start. */
     notice: String? = null,
     /**
      * A panel drawn on top of everything, like the emulator picker or the
-     * artwork panel, or null when none is open. It's passed in as
+     * settings panel, or null when none is open. It's passed in as
      * a composable "slot" so this screen doesn't need to know how the
      * panels work.
      */
@@ -124,11 +135,21 @@ fun HomeScreen(
     var tabKey by rememberSaveable { mutableStateOf(HomeTab.All.key) }
     val tab = tabs.tabForKey(tabKey)
     val tabIndex = tabs.indexOf(tab)
-    val shownGames = tab.gamesIn(games)
+
+    // Search: while it's open, the tabs make way for a search box and the
+    // row shows the games whose title matches, from the whole library.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Whether the search box itself has focus (i.e. the player is typing).
+    var typing by remember { mutableStateOf(false) }
+
+    val shownGames = if (searching) searchGames(games, query) else tab.gamesIn(games)
+    // Search results get their own remembered position, under a key no tab uses.
+    val positionKey = if (searching) SEARCH_KEY else tab.key
 
     // On the Games tab the row ends with the "add folder" tile, which sits
     // at index shownGames.size. The other tabs have no such tile.
-    val hasAddFolderTile = tab == HomeTab.All
+    val hasAddFolderTile = !searching && tab == HomeTab.All
     val tileCount = shownGames.size + if (hasAddFolderTile) 1 else 0
 
     // The selected tile of every tab, by tab key, so coming back to a tab
@@ -136,14 +157,14 @@ fun HomeScreen(
     var positions by rememberSaveable { mutableStateOf(mapOf<String, Int>()) }
     // coerceIn keeps the index valid if games disappear (after a rescan,
     // or un-favoriting one).
-    val selectedIndex = (positions[tab.key] ?: 0).coerceIn(0, maxOf(tileCount - 1, 0))
+    val selectedIndex = (positions[positionKey] ?: 0).coerceIn(0, maxOf(tileCount - 1, 0))
     // null = the "add folder" tile, or nothing at all (no favorites yet).
     val selectedGame = shownGames.getOrNull(selectedIndex)
 
-    /** Selects the tile at [index] in the open tab. */
+    /** Selects the tile at [index] in the open tab (or the search results). */
     fun select(index: Int) {
         // `+` makes a new map with this one entry added or replaced.
-        positions = positions + (tab.key to index)
+        positions = positions + (positionKey to index)
     }
 
     /** Starts [game]. */
@@ -154,11 +175,6 @@ fun HomeScreen(
         if (tab == HomeTab.Recent) select(0)
     }
 
-    /** Opens another tab, at the game it was last left on. */
-    fun switchTab(newTab: HomeTab) {
-        tabKey = newTab.key
-    }
-
     // LazyListState remembers how far the row is scrolled. We start it at
     // the selected game, so after a rotation the row isn't reset to the start.
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
@@ -166,6 +182,49 @@ fun HomeScreen(
     // A FocusRequester is a "handle" we attach to a composable so we can
     // give it keyboard/controller focus from code.
     val focusRequester = remember { FocusRequester() }
+    val searchBox = remember { FocusRequester() }
+    // The on-screen keyboard, so we can show it for the search box and hide it after.
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    // Counts requests to type in the search box. The box only exists from
+    // the next frame on, so a LaunchedEffect (which runs after drawing)
+    // focuses it whenever this number goes up.
+    var typeRequests by remember { mutableIntStateOf(0) }
+    LaunchedEffect(typeRequests) {
+        if (typeRequests > 0) {
+            searchBox.requestFocus()
+            keyboard?.show()
+        }
+    }
+
+    /** Opens the search (or goes back to typing in it) with the keyboard up. */
+    fun startTyping() {
+        searching = true
+        typeRequests++
+    }
+
+    /** Done typing: hide the keyboard and give the controller back to the row. */
+    fun stopTyping() {
+        keyboard?.hide()
+        focusRequester.requestFocus()
+    }
+
+    /** Closes the search and goes back to the tab that was open. */
+    fun closeSearch() {
+        if (!searching) return
+        keyboard?.hide()
+        searching = false
+        typing = false
+        query = ""
+        positions = positions - SEARCH_KEY
+        focusRequester.requestFocus()
+    }
+
+    /** Opens another tab, at the game it was last left on. */
+    fun switchTab(newTab: HomeTab) {
+        closeSearch()
+        tabKey = newTab.key
+    }
 
     // Key events (D-pad, keyboard, controller buttons) only go to the
     // composable that has focus, so grab focus as soon as the screen appears.
@@ -176,8 +235,9 @@ fun HomeScreen(
     // Whenever the selection changes, slide the row so the selected game
     // sits at the left edge, like a console dashboard. If the user holds a
     // direction, each new selection cancels the previous slide and starts a new one.
-    // The tab is a key too: after switching, the new row jumps to its own selection.
-    LaunchedEffect(tab, selectedIndex) {
+    // The tab is a key too: after switching, the new row jumps to its own
+    // selection. So is the search, so new results start at the front.
+    LaunchedEffect(tab, searching, query, selectedIndex) {
         if (tileCount > 0) listState.animateScrollToItem(selectedIndex)
     }
 
@@ -193,8 +253,21 @@ fun HomeScreen(
                 // here (onKeyEvent also runs for keys from children). Ignore
                 // them, so the row doesn't move behind the panel.
                 if (overlayOpen) return@onKeyEvent false
+                // While typing, keys the search box doesn't use (the D-pad
+                // at the end of the text, say) bubble up too: leave them.
+                if (typing) return@onKeyEvent false
                 if (event.key in MenuKeys) {
-                    if (event.type == KeyEventType.KeyUp) onOpenArtworkPanel()
+                    if (event.type == KeyEventType.KeyUp) onOpenSettings()
+                    return@onKeyEvent true
+                }
+                // Select opens the search. In the results, Select or Up goes
+                // back to typing, and B closes the search.
+                if (event.key in SearchKeys || (searching && event.key == Key.DirectionUp)) {
+                    if (event.type == KeyEventType.KeyUp) startTyping()
+                    return@onKeyEvent true
+                }
+                if (searching && event.key in CloseSearchKeys) {
+                    if (event.type == KeyEventType.KeyUp) closeSearch()
                     return@onKeyEvent true
                 }
                 if (event.key == Key.ButtonY) {
@@ -237,6 +310,11 @@ fun HomeScreen(
             .focusRequester(focusRequester)
             .focusable(),
     ) {
+        // Back (or B, which Android turns into Back) closes the search
+        // before it would leave the app. A panel's own BackHandler, added
+        // later, goes first while the panel is open.
+        BackHandler(enabled = searching, onBack = ::closeSearch)
+
         HomeBackground(game = selectedGame)
 
         Column(
@@ -252,7 +330,26 @@ fun HomeScreen(
                 selectedTab = tabIndex,
                 onTabClick = ::switchTab,
                 isScanning = isScanning,
-                onOpenArtworkPanel = onOpenArtworkPanel,
+                onOpenSearch = ::startTyping,
+                onOpenSettings = onOpenSettings,
+                // While searching, the search box takes the tabs' place.
+                search = if (!searching) null else {
+                    {
+                        SearchBox(
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                // New results: start again from the first one.
+                                positions = positions - SEARCH_KEY
+                            },
+                            onDone = ::stopTyping,
+                            onClose = ::closeSearch,
+                            modifier = Modifier
+                                .focusRequester(searchBox)
+                                .onFocusChanged { typing = it.isFocused },
+                        )
+                    }
+                },
                 modifier = Modifier.padding(horizontal = 48.dp),
             )
 
@@ -302,6 +399,11 @@ fun HomeScreen(
                         modifier = detailsModifier,
                     )
                     hasAddFolderTile -> AddFolderDetails(libraryEmpty = games.isEmpty(), modifier = detailsModifier)
+                    searching -> EmptyTabDetails(
+                        title = R.string.home_no_results_title,
+                        hint = R.string.home_no_results_hint,
+                        modifier = detailsModifier,
+                    )
                     tab == HomeTab.Recent -> EmptyTabDetails(
                         title = R.string.home_no_recent_title,
                         hint = R.string.home_no_recent_hint,
@@ -344,8 +446,20 @@ private fun Notice(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Start / Menu: open the artwork panel. */
+/** Start / Menu: open the settings panel. */
 private val MenuKeys = setOf(Key.ButtonStart, Key.Menu)
+
+/** Select opens the search; so does "/" on a keyboard. */
+private val SearchKeys = setOf(Key.ButtonSelect, Key.Slash)
+
+/** B / Escape: close the search. (Back is handled by BackHandler.) */
+private val CloseSearchKeys = setOf(Key.ButtonB, Key.Escape)
+
+/** In the search box: done typing, go to the results. */
+private val DoneTypingKeys = setOf(Key.DirectionDown, Key.ButtonA, Key.ButtonSelect, Key.Enter, Key.NumPadEnter)
+
+/** The remembered position of the search results; no tab key looks like this. */
+private const val SEARCH_KEY = "search"
 
 /** A / Enter / D-pad center: the "confirm" buttons. */
 private val ConfirmKeys = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
@@ -429,7 +543,10 @@ private fun TopBar(
     selectedTab: Int,
     onTabClick: (HomeTab) -> Unit,
     isScanning: Boolean,
-    onOpenArtworkPanel: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenSettings: () -> Unit,
+    /** The search box to show instead of the tabs, or null to show the tabs. */
+    search: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -440,16 +557,20 @@ private fun TopBar(
         // side of the tabs. This inner Row takes all the space the clock and
         // icons on the right don't need.
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            TabButtonHint(text = "L2")
-            TabStrip(
-                tabs = tabs,
-                selectedTab = selectedTab,
-                onTabClick = onTabClick,
-                // fill = false: only as wide as the tabs need (so R2 sits
-                // right after them), but never wider than the space left.
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            TabButtonHint(text = "R2")
+            if (search != null) {
+                search()
+            } else {
+                TabButtonHint(text = "L2")
+                TabStrip(
+                    tabs = tabs,
+                    selectedTab = selectedTab,
+                    onTabClick = onTabClick,
+                    // fill = false: only as wide as the tabs need (so R2 sits
+                    // right after them), but never wider than the space left.
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TabButtonHint(text = "R2")
+            }
         }
         Spacer(modifier = Modifier.width(16.dp))
         if (isScanning) {
@@ -462,21 +583,107 @@ private fun TopBar(
         }
         Clock()
         Spacer(modifier = Modifier.width(16.dp))
-        // Touch way into the artwork panel (with a controller: Start).
-        Icon(
-            imageVector = Icons.Filled.Settings,
-            contentDescription = stringResource(R.string.artwork_title),
-            tint = TextPrimary,
-            modifier = Modifier
-                .clip(CircleShape)
-                // Like the tiles: the home screen keeps controller focus.
-                .focusProperties { canFocus = false }
-                .clickable(onClick = onOpenArtworkPanel)
-                .padding(6.dp)
-                .size(24.dp),
-        )
+        // Touch ways into the search (Select) and settings (Start).
+        TopBarIcon(Icons.Filled.Search, stringResource(R.string.search_title), onClick = onOpenSearch)
+        Spacer(modifier = Modifier.width(4.dp))
+        TopBarIcon(Icons.Filled.Settings, stringResource(R.string.settings_title), onClick = onOpenSettings)
         Spacer(modifier = Modifier.width(10.dp))
         ProfileAvatar()
+    }
+}
+
+/** A small round icon button in the top bar, for touch. */
+@Composable
+private fun TopBarIcon(icon: ImageVector, description: String, onClick: () -> Unit) {
+    Icon(
+        imageVector = icon,
+        contentDescription = description,
+        tint = TextPrimary,
+        modifier = Modifier
+            .clip(CircleShape)
+            // Like the tiles: the home screen keeps controller focus.
+            .focusProperties { canFocus = false }
+            .clickable(onClick = onClick)
+            .padding(6.dp)
+            .size(24.dp),
+    )
+}
+
+/**
+ * The search box that replaces the tabs while searching: a magnifier, the
+ * text being typed (or a hint while it's empty), and button hints.
+ *
+ * BasicTextField is the bare text field Material's TextField is built on;
+ * here it's easier to make it match the dark top bar.
+ */
+@Composable
+private fun SearchBox(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onDone: () -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .widthIn(max = 520.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SurfaceGlass)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Search,
+            contentDescription = null,
+            tint = TextSecondary,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        BasicTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.titleMedium.copy(color = TextPrimary),
+            cursorBrush = SolidColor(TextPrimary),
+            // The keyboard's Enter key shows a magnifier and acts like Down.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { onDone() }),
+            // "Preview" sees keys before the text field does, so A and the
+            // D-pad don't get swallowed by the text field. We act on key up,
+            // so the key's "up" doesn't land on the row and start a game.
+            modifier = modifier
+                .weight(1f)
+                .onPreviewKeyEvent { event ->
+                    when (event.key) {
+                        in DoneTypingKeys -> {
+                            if (event.type == KeyEventType.KeyUp) onDone()
+                            true
+                        }
+                        in CloseSearchKeys -> {
+                            if (event.type == KeyEventType.KeyUp) onClose()
+                            true
+                        }
+                        else -> false
+                    }
+                },
+            // decorationBox draws around the editable text: here, a hint
+            // in its place while nothing has been typed.
+            decorationBox = { innerTextField ->
+                Box {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.search_hint),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = TextSecondary,
+                            maxLines = 1,
+                        )
+                    }
+                    innerTextField()
+                }
+            },
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        TabButtonHint(text = stringResource(R.string.search_close_hint))
     }
 }
 
@@ -698,7 +905,7 @@ private fun HomeScreenPreview() {
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
             onToggleFavorite = {},
-            onOpenArtworkPanel = {},
+            onOpenSettings = {},
             notice = "No emulator for PS1 found. Install DuckStation or RetroArch.",
         )
     }
@@ -716,7 +923,7 @@ private fun EmptyHomeScreenPreview() {
             onLaunchGame = {},
             onOpenEmulatorPicker = {},
             onToggleFavorite = {},
-            onOpenArtworkPanel = {},
+            onOpenSettings = {},
         )
     }
 }

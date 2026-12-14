@@ -36,9 +36,9 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
         onLaunchGame = viewModel::onLaunchGame,
         onOpenEmulatorPicker = viewModel::onOpenEmulatorPicker,
         onToggleFavorite = viewModel::onToggleFavorite,
-        onOpenArtworkPanel = viewModel::onOpenArtworkPanel,
+        onOpenSettings = viewModel::onOpenSettings,
         notice = state.launchProblem?.let { launchProblemText(it) },
-        overlay = overlayFor(state, viewModel),
+        overlay = overlayFor(state, viewModel, onAddFolder = { folderPicker.launch(null) }),
     )
 }
 
@@ -49,9 +49,13 @@ fun HomeRoute(viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Facto
  * The return type is "a composable function, or null". Each branch hands
  * back a small composable lambda that draws its panel.
  */
-private fun overlayFor(state: HomeUiState, viewModel: HomeViewModel): (@Composable () -> Unit)? {
+private fun overlayFor(
+    state: HomeUiState,
+    viewModel: HomeViewModel,
+    onAddFolder: () -> Unit,
+): (@Composable () -> Unit)? {
     val picker = state.emulatorPicker
-    val panel = state.artworkPanel
+    val panel = state.settingsPanel
     return when {
         picker != null -> {
             {
@@ -64,11 +68,15 @@ private fun overlayFor(state: HomeUiState, viewModel: HomeViewModel): (@Composab
         }
         panel != null -> {
             {
-                ArtworkPanel(
+                SettingsPanel(
                     state = panel,
-                    onStart = viewModel::onStartArtworkDownload,
-                    onStop = viewModel::onStopArtworkDownload,
-                    onDismiss = viewModel::onCloseArtworkPanel,
+                    isScanning = state.isScanning,
+                    onAddFolder = onAddFolder,
+                    onRemoveFolder = viewModel::onRemoveFolder,
+                    onRescan = viewModel::onRescan,
+                    onStartArtwork = viewModel::onStartArtworkDownload,
+                    onStopArtwork = viewModel::onStopArtworkDownload,
+                    onDismiss = viewModel::onCloseSettings,
                 )
             }
         }

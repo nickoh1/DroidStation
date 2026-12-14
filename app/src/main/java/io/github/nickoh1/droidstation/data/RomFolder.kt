@@ -14,6 +14,6 @@ import androidx.room.PrimaryKey
 data class RomFolder(
     @PrimaryKey
     val uri: String,
-    /** The folder's name, for showing in settings later. */
+    /** The folder's name, shown in the settings panel. */
     val name: String,
 )
